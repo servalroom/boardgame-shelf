@@ -1,4 +1,4 @@
-import { Link, Outlet } from "react-router";
+import { Link, NavLink, Outlet } from "react-router";
 import { logout } from "../api";
 import { useAuth } from "../auth-context";
 
@@ -12,6 +12,14 @@ export function Layout() {
           さーばるボドゲ部
         </Link>
         <div className="flex items-center gap-2">
+          <NavLink
+            to="/score"
+            className={({ isActive }) =>
+              `rounded-lg px-2 py-3 text-sm font-semibold ${isActive ? "bg-indigo-50 text-indigo-800" : "text-indigo-600"}`
+            }
+          >
+            スコア
+          </NavLink>
           <span className="hidden text-sm text-gray-600 sm:inline">{user?.displayName}</span>
           <button
             type="button"

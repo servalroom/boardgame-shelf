@@ -1,0 +1,399 @@
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router";
+import {
+  type Action,
+  canManage,
+  type Match,
+  type Profile,
+  parsePoints,
+  type Room,
+  winners,
+} from "../../shared/scoreboard";
+import type { User } from "../../shared/types";
+import { useAuth } from "../auth-context";
+import { api, card, dateLabel, Frame, input, primary, secondary, useData } from "./Home";
+import { useRoom } from "./useRoom";
+
+function Avatar({ person }: { person: Profile }) {
+  const [failed, setFailed] = useState(false);
+  const style =
+    "inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-800";
+  return person.avatarUrl && !failed ? (
+    <img className={style} src={person.avatarUrl} alt="" onError={() => setFailed(true)} />
+  ) : (
+    <span aria-hidden="true" className={style}>
+      {Array.from(person.displayName)[0]}
+    </span>
+  );
+}
+
+function Heading({ match }: { match: Match }) {
+  return (
+    <div>
+      <p className="text-sm font-semibold text-indigo-700">
+        第{match.round}戦　·　{match.low ? "低い" : "高い"}方が勝ち　·　{match.live ? "常時公開" : "一斉公開"}
+      </p>
+      <h1 className="mt-1 text-2xl font-bold wrap-anywhere">{match.title}</h1>
+      <p className="mt-1 text-sm text-slate-500">
+        {match.owner.displayName} 主催 {match.endedAt && ` · ${dateLabel(match.endedAt)}`}
+      </p>
+    </div>
+  );
+}
+const pieces = Array.from({ length: 64 }, (_, i) => i);
+function Confetti() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animations = Array.from(ref.current?.children ?? [], (piece, i) => {
+      const dx = (i % 2 === 0 ? 1 : -1) * (15 + (i % 17) * 2.5);
+      return piece.animate(
+        [
+          { transform: "translate(0,0)", opacity: 1 },
+          { transform: `translate(${dx * 0.6}vw,-${15 + (i % 23)}vh) rotate(180deg)`, opacity: 1, offset: 0.38 },
+          { transform: `translate(${dx}vw,48vh) rotate(540deg)`, opacity: 0 },
+        ],
+        { duration: 1700 + (i % 10) * 90, delay: (i % 8) * 25, easing: "ease-out" },
+      );
+    });
+    return () => {
+      for (const a of animations) a.cancel();
+    };
+  }, []);
+  return (
+    <div ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
+      {pieces.map((i) => (
+        <span
+          key={`piece-${i}`}
+          className="absolute top-1/2 left-1/2 h-4 w-2 opacity-0"
+          style={{ backgroundColor: ["#f59e0b", "#a78bfa", "#34d399", "#fb7185", "#38bdf8"][i % 5] }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Results({ match }: { match: Match }) {
+  const first = winners(match);
+  const rest = match.players.filter((p) => !first.includes(p));
+  return (
+    <>
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+        <h2 className="mb-5 text-lg font-bold text-amber-900">
+          🎉{" "}
+          {first.length === match.players.length && first.length > 1
+            ? "みんな同点！"
+            : first.length > 1
+              ? "同率1位！"
+              : "1位！"}{" "}
+          おめでとう！
+        </h2>
+        <div className="flex flex-wrap justify-center gap-6">
+          {first.map((p) => (
+            <div key={p.id} className="min-w-0 wrap-anywhere">
+              <Avatar person={p} />
+              <div className="mt-2 font-semibold">{p.displayName}</div>
+              <div className="text-3xl font-bold">
+                {Number(p.points) / 100}
+                <span className="text-base"> 点</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {rest.length > 0 && (
+        <ul className={`${card} divide-y divide-slate-100 py-1`}>
+          {rest.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 py-3">
+              <Avatar person={p} />
+              <span className="min-w-0 flex-1 wrap-anywhere">{p.displayName}</span>
+              <span>{Number(p.points) / 100} 点</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export function ResultPage() {
+  const { id } = useParams();
+  const { data, error } = useData<Match>(`${api}/results/${encodeURIComponent(id ?? "")}`);
+  return (
+    <Frame>
+      {data ? (
+        <>
+          <Heading match={data} />
+          <Results match={data} />
+          <Link className={secondary} to={`/score/results?room=${data.roomId}`}>
+            同じルームの対戦履歴
+          </Link>
+        </>
+      ) : (
+        <p>{error || "読み込み中…"}</p>
+      )}
+    </Frame>
+  );
+}
+
+function Invite() {
+  const [hint, setHint] = useState("");
+  const url = location.origin + location.pathname;
+  return (
+    <details className={`${card} text-center`}>
+      <summary className="cursor-pointer font-semibold text-indigo-700">招待リンク・QRコード</summary>
+      <QRCodeSVG value={url} size={168} className="mx-auto my-5" />
+      <input className={input} readOnly aria-label="招待リンク" onFocus={(e) => e.target.select()} value={url} />
+      <button
+        type="button"
+        className={`${secondary} mt-3`}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            setHint("コピーしました");
+          } catch {
+            setHint("上のURLを選択してコピーしてください");
+          }
+        }}
+      >
+        リンクをコピー
+      </button>
+      <p className="text-sm" role="status">
+        {hint}
+      </p>
+    </details>
+  );
+}
+
+type Controls = { room: Room; user: User; act: (a: Action) => Promise<void>; busy: boolean };
+function ScoreInput({ room, user, busy, act }: Controls) {
+  const me = room.players.find((p) => p.id === user.id);
+  const [value, setValue] = useState(me?.points == null ? "" : String(me.points / 100));
+  if (!me)
+    return (
+      <div className={card}>
+        <p className="mb-3 text-sm font-medium">観戦中 · {user.displayName}</p>
+        <button type="button" className={`${primary} w-full`} disabled={busy} onClick={() => act({ type: "join" })}>
+          プレイヤーとして参加
+        </button>
+        <p className="mt-3 text-xs leading-5 text-slate-500">
+          観戦のみなら操作は不要です。発表後の得点はメンバー全員の履歴に残ります。
+        </p>
+      </div>
+    );
+  if (me.ready && !room.live)
+    return (
+      <div className={`${card} flex items-center justify-between gap-2`}>
+        <div>
+          あなたの得点 <b>{Number(me.points) / 100} 点</b>
+        </div>
+        <button type="button" className={secondary} disabled={busy} onClick={() => act({ type: "edit" })}>
+          修正する
+        </button>
+      </div>
+    );
+  const valid = parsePoints(value) !== null;
+  return (
+    <form
+      className={card}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (valid) act({ type: "score", value });
+      }}
+    >
+      <label className="flex items-center gap-3 font-semibold" htmlFor="score">
+        <Avatar person={me} />
+        {me.displayName} の得点
+      </label>
+      <div className="mt-3 flex gap-2">
+        <button
+          type="button"
+          className={secondary}
+          aria-label="正負を切り替える"
+          onClick={() => setValue(value.startsWith("-") ? value.slice(1) : `-${value}`)}
+        >
+          ±
+        </button>
+        <input
+          className={input}
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="0"
+          id="score"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <button type="submit" className={`${primary} shrink-0`} disabled={!valid || busy}>
+          {room.live ? "保存" : "確定"}
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-slate-500">
+        {value && !valid
+          ? "整数12桁、小数2桁以内で入力してください"
+          : room.live
+            ? "保存すると全員に表示されます"
+            : "発表まで自分だけに見えます"}
+      </p>
+    </form>
+  );
+}
+
+function InProgress(props: Controls) {
+  const { room, user, busy, act } = props;
+  const manage = canManage(room, user);
+  const waiting = room.players.filter((p) => !p.ready);
+  const ready = room.players.length > 0 && !waiting.length;
+  const playing = room.players.some((p) => p.id === user.id);
+  const verb = room.live ? "ゲーム終了" : "発表";
+  return (
+    <>
+      <ScoreInput key={String(playing)} {...props} />
+      <section className={card}>
+        <h2 className="font-bold">
+          入力済み　{room.players.length - waiting.length} / {room.players.length} 人
+        </h2>
+        <ul className="mt-2 divide-y divide-slate-100">
+          {room.players.map((p) => (
+            <li key={p.id} className="flex items-center gap-2 py-3 text-sm">
+              <Avatar person={p} />
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                {p.displayName}
+                {room.owner.id === p.id && "（オーナー）"}
+              </span>
+              <span className={p.ready ? "font-semibold text-teal-700" : "text-slate-500"}>
+                {p.ready ? (room.live ? `${Number(p.points) / 100} 点` : "✓ 確定") : "未入力"}
+              </span>
+              {room.owner.id === user.id && !p.ready && p.id !== user.id && (
+                <button
+                  type="button"
+                  className="px-1 py-3 text-rose-700"
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm(`${p.displayName} を参加者から外しますか？`)) act({ type: "remove", id: p.id });
+                  }}
+                >
+                  外す
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p role="status" className="my-3 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900 wrap-anywhere">
+          {!room.players.length
+            ? "参加者を待っています"
+            : waiting.length
+              ? `${waiting.map((p) => p.displayName).join("、")} の入力を待っています`
+              : `${room.owner.displayName}（オーナー）による${verb}を待っています`}
+        </p>
+        {manage && (
+          <button
+            className={`${primary} w-full`}
+            type="button"
+            disabled={busy || !ready}
+            onClick={() => {
+              if (
+                confirm(`${room.players.length}人の得点を発表しますか？ 結果は全メンバーに公開され、変更できません。`)
+              )
+                act({ type: "publish" });
+            }}
+          >
+            {room.live ? "ゲーム終了" : "みんなの得点を公開"}
+          </button>
+        )}
+        {playing && (
+          <button
+            className="mt-2 w-full py-3 text-sm text-slate-600"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (confirm("自分の得点を消して観戦に戻りますか？")) act({ type: "leave" });
+            }}
+          >
+            観戦に戻る
+          </button>
+        )}
+      </section>
+    </>
+  );
+}
+
+export function RoomPage() {
+  const { id } = useParams();
+  return <RoomView id={id ?? ""} key={id} />;
+}
+function RoomView({ id }: { id: string }) {
+  const { user } = useAuth();
+  const { room, busy, error, act, gone } = useRoom(id);
+  const [celebrate, setCelebrate] = useState("");
+  const previous = useRef<Room | undefined>(undefined);
+  useEffect(() => {
+    if (room?.endedAt && previous.current?.matchId === room.matchId && !previous.current.endedAt)
+      setCelebrate(room.matchId);
+    previous.current = room;
+  }, [room]);
+  if (gone)
+    return (
+      <Frame>
+        <p>ルームが削除されたか、有効期限が切れました。</p>
+        <Link className={secondary} to={`/score/results?room=${id}`}>
+          過去の結果を見る
+        </Link>
+      </Frame>
+    );
+  if (!room || !user)
+    return (
+      <Frame>
+        <p>{error || "読み込み中…"}</p>
+      </Frame>
+    );
+  const manage = canManage(room, user);
+  return (
+    <Frame>
+      <Heading match={room} />
+      {error && (
+        <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">
+          {error}
+        </p>
+      )}
+      {room.endedAt ? (
+        <>
+          {celebrate === room.matchId && <Confetti />}
+          <Results match={room} />
+          <div className="flex flex-wrap gap-2">
+            {room.owner.id === user.id && (
+              <button type="button" className={primary} disabled={busy} onClick={() => act({ type: "rematch" })}>
+                もう一度遊ぶ
+              </button>
+            )}
+            <Link to={`/score/results/${room.matchId}`} className={secondary}>
+              今回の結果を開く
+            </Link>
+          </div>
+        </>
+      ) : (
+        <InProgress key={room.matchId} room={room} user={user} act={act} busy={busy} />
+      )}
+      <Invite />
+      <Link className="block text-sm font-medium text-indigo-700" to={`/score/results?room=${room.roomId}`}>
+        このルームの対戦履歴 →
+      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+        <span>有効期限 {dateLabel(room.expiresAt)}</span>
+        {manage && (
+          <button
+            type="button"
+            disabled={busy}
+            className="py-3 text-rose-700"
+            onClick={() => {
+              if (confirm("このルームを削除しますか？ 未発表の得点は消えます。発表済みの履歴は残ります。"))
+                act({ type: "delete" });
+            }}
+          >
+            ルームを削除
+          </button>
+        )}
+      </div>
+    </Frame>
+  );
+}

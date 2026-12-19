@@ -8,6 +8,7 @@ import { serveImage } from "./routes/img";
 import { me } from "./routes/me";
 import { deletePhoto, uploadGamePhoto } from "./routes/photos";
 import { addTagToGame, listTags, removeTagFromGame } from "./routes/tags";
+import { scoreboard } from "./scoreboard/routes";
 
 export const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -17,6 +18,7 @@ app.onError((err, c) => {
 });
 
 app.get("/api/health", (c) => c.text("ok"));
+app.route("/api/score", scoreboard);
 
 app.get("/auth/login", login);
 app.get("/auth/callback", callback);

@@ -122,6 +122,14 @@ export function GameDetailPage() {
       </Link>
 
       <h1 className="mt-2 text-2xl font-bold text-gray-900">{game.title}</h1>
+      <div className="my-3 flex flex-wrap gap-3 text-sm font-medium text-indigo-700">
+        <Link className="rounded-lg bg-indigo-50 p-3" to={`/score/new?game=${game.id}`}>
+          スコアボードを作成
+        </Link>
+        <Link className="py-3" to={`/score/results?game=${game.id}`}>
+          このゲームの対戦履歴 →
+        </Link>
+      </div>
 
       {game.photos.length > 0 && (
         <div className="mt-3 flex gap-2 overflow-x-auto">

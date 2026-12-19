@@ -22,7 +22,7 @@ export function errorMessage(err: unknown, fallback: string): string {
 // credentials:"include"とエラー処理の反復をここに集約する。204(ボディ無し)は
 // undefinedを返す。404→nullや401→nullのような呼び出し元固有のステータス処理は
 // ここに混ぜず、各関数で個別に行う
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, credentials: "include" });
   if (!res.ok) {
     throw new Error(await readErrorMessage(res));
