@@ -23,7 +23,7 @@ DiscordはコマンドをHTTPコールバック(`POST /discord/interactions`)で
 - `src/worker/discord/interactions.ts`：署名検証 → PING(type 1)にはtype 1で即応答 → 設定済み`DISCORD_ALLOWED_GUILD_ID`からのAPPLICATION_COMMAND(type 2)だけを受け付け、`recommend.ts`の結果をtype 4(即時応答)で返す。3秒以内に返す必要があるため、deferred応答(type 5)は使わない。対象外ギルドや`guild_id`欠落は403で拒否する
 - `src/worker/discord/recommend.ts`：DB非依存の純粋関数(`filterRecommendableGames` / `pickRandomGame`)。フィルタ条件の単体テストはここに書く
 
-`wrangler.jsonc`の`assets.run_worker_first`に`/discord/*`を含める。これが無いと`/api/*`等と同様、静的アセット探索が先に走りSPAへフォールバックしてしまう(`.agents/operations.md`参照)。
+`cloudflare.config.ts`の`worker.assets.runWorkerFirst`に`/discord/*`を含める。これが無いと`/api/*`等と同様、静的アセット探索が先に走りSPAへフォールバックしてしまう(`.agents/operations.md`参照)。
 
 ## 環境変数とセットアップ
 
@@ -35,6 +35,6 @@ DiscordはコマンドをHTTPコールバック(`POST /discord/interactions`)で
      ```bash
      DISCORD_BOT_TOKEN=... DISCORD_APPLICATION_ID=... DISCORD_GUILD_ID=... node scripts/register-discord-commands.mjs
      ```
-     `DISCORD_BOT_TOKEN`と`DISCORD_APPLICATION_ID`はこのスクリプト専用で、Workerの`wrangler secret`には登録しない(Worker本体はコマンド登録を行わないため)
+     `DISCORD_BOT_TOKEN`と`DISCORD_APPLICATION_ID`はこのスクリプト専用で、Workers Secretsには登録しない(Worker本体はコマンド登録を行わないため)
   4. Discord Developer PortalのInteractions Endpoint URLに公開ドメイン(`.agents/architecture.md`参照)の`/discord/interactions`を設定する(ここでDiscordがPINGを送り、署名検証込みで疎通確認する)
 - コマンド定義(`players`/`mode`)を変更したら`register-discord-commands.mjs`を再実行する

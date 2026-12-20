@@ -1,4 +1,3 @@
-import { env } from "node:process";
 import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
@@ -8,15 +7,12 @@ const testSecrets = {
   DISCORD_ADMIN_IDS: "test-admin",
 };
 
-// Wrangler は Miniflare の上書きより先に secrets.required を確認する。
-Object.assign(env, testSecrets);
-
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => {
       const migrations = await readD1Migrations("migrations");
       return {
-        wrangler: { configPath: "./wrangler.jsonc" },
+        config: "./cloudflare.config.ts",
         miniflare: { bindings: { TEST_MIGRATIONS: migrations, ...testSecrets } },
       };
     }),

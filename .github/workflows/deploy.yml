@@ -43,13 +43,13 @@ jobs:
       - run: npm run build
 
       - name: Apply D1 migrations
-        run: ./node_modules/.bin/wrangler d1 migrations apply boardgame-shelf --remote
+        run: npm run db:remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
 
       - name: Deploy to Cloudflare Workers
-        run: ./node_modules/.bin/wrangler deploy
+        run: ./node_modules/.bin/cf deploy --prebuilt
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}

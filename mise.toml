@@ -12,4 +12,4 @@ run = ["npm run check", "npm run typecheck", "npm test", "npm run build"]
 
 [tasks.dev]
 description = "ローカル D1 に変更を適用して Worker と画面を起動"
-run = ["npm run db:local", "npm run dev:worker"]
+run = ["npm run db:local", "npm run dev"]

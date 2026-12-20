@@ -13,7 +13,7 @@ export type OAuthState = {
   codeVerifier: string;
 };
 
-// __Host-プレフィックスはSecure必須のため、httpのwrangler devでは保存できない。
+// __Host-プレフィックスはSecure必須のため、HTTPで起動したcf devでは保存できない。
 // そのためhttps以外ではプレフィックス無しのCookieにフォールバックする。
 function isSecureRequest(c: Context): boolean {
   return new URL(c.req.url).protocol === "https:";

@@ -3,7 +3,7 @@
 D1(SQLite互換)のテーブル定義。
 時刻はUNIXエポック秒のINTEGERで統一する。
 
-マイグレーションは`wrangler d1 migrations create DB <name>`で作成し、`migrations/NNNN_<name>.sql`に置く。
+マイグレーションは `mise exec -- npm exec -- cf d1 migrations create <name>` で作成し、`migrations/NNNN_<name>.sql` に置く。
 以下は`0001_init.sql`から`0003_add_bga_slug.sql`までの全マイグレーション適用後の最終スキーマである。
 `registered_by_id`は`0002`、`bga_slug`は`0003`で追加した列であり、`0001_init.sql`自体にはこの2列は無い。
 

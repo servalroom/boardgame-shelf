@@ -21,7 +21,7 @@ Discord側とのやり取り(トークン交換、guilds/membersの呼び出し)
 npm test
 ```
 
-テストは Git 管理下の `wrangler.jsonc` を直接読む。`vitest.config.ts` の Miniflare bindings でテスト用の値を渡すため、ローカルの `.dev.vars` は不要。
+テストは Git 管理下の `cloudflare.config.ts` を直接読む。`vitest.config.ts` の Miniflare bindings でテスト用の値を渡すため、ローカルの `.dev.vars` は不要。
 
 ## 手動検証(実装時に整備)
 
@@ -29,10 +29,10 @@ npm test
 
 ```bash
 mise run setup
-mise run dev  # ローカルD1を更新し、ビルド済みクライアントとAPIを起動
+mise run dev  # ローカルD1を更新し、HMR対応のクライアントとAPIを起動
 ```
 
-クライアント側のみHMRしながら見た目を素早く確認したい場合は`npm run dev`(`vite`のみ)を使うが、`/api/*`等へのプロキシは無いためログインを伴う画面は動かない(`.agents/architecture.md`参照)。
+`http://localhost:8787` で画面とAPIを同時に確認できる。別プロセスが8787番を使用中の場合は起動に失敗する。ビルド後は `mise exec -- node_modules/.bin/cf deploy --prebuilt --dry-run` でアップロードせずにデプロイ設定を確認できる。
 
 ### 2. API直叩き
 
@@ -71,4 +71,4 @@ Playwrightは依存には含めず、検証用のスクラッチディレクト�
 GitHub Actionsは`ci.yml`と`deploy.yml`の2ワークフローに分かれる。
 
 - `ci.yml`：push・PR時に`check` → `typecheck` → `test` → `build`を実行する
-- `deploy.yml`：`ci.yml`がmainブランチへの**push**を起点として成功した後に`workflow_run`で起動し、D1マイグレーション適用と`wrangler deploy`を自動で行う。forkからのPRでの誤発火を防ぐため、`workflow_run`イベントが`push`由来であることと`head_repository.full_name`の両方を確認する(詳細は`.agents/operations.md`)
+- `deploy.yml`：`ci.yml`がmainブランチへの**push**を起点として成功した後に`workflow_run`で起動し、D1マイグレーション適用と`cf deploy --prebuilt`を自動で行う。forkからのPRでの誤発火を防ぐため、`workflow_run`イベントが`push`由来であることと`head_repository.full_name`の両方を確認する(詳細は`.agents/operations.md`)

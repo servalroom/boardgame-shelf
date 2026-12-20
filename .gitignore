@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .wrangler/
+.cloudflare/
 
 # Logs
 logs
@@ -74,7 +75,7 @@ web_modules/
 .env.*
 !.env.example
 
-# wrangler devがローカルで読むシークレット(DISCORD_CLIENT_SECRET等)
+# cf devがローカルで読むシークレット(DISCORD_CLIENT_SECRET等)
 .dev.vars
 .dev.vars.*
 
