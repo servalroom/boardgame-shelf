@@ -14,11 +14,11 @@ boardgame-shelfは、ボードゲーム会向けに、各自の持つゲーム�
 |---|---|
 | `.agents/architecture.md` | 製品概要、スコープ、ディレクトリ構成、技術スタックとビルド、明示的な決定事項 |
 | `.agents/client.md` | 画面一覧、絞り込み、Tailwind方針、写真アップロードのクライアント側詳細 |
-| `.agents/scoreboard.md` | スコアボードの権限、対戦履歴、D1とWebSocketの同期、API、動作確認 |
+| `.agents/scoreboard.md` | スコアボードの権限、対戦履歴、D1とWebSocketの同期、API |
 | `.agents/operations.md` | 環境変数・バインディング、デプロイ手順、バックアップと無料枠 |
 | `.agents/data-model.md` | D1のテーブル定義とマイグレーション方針 |
 | `.agents/auth.md` | Discord OAuth2の流れ、セッション、権限(member/admin) |
 | `.agents/api-contract.md` | `/api/*` のエンドポイント一覧とリクエスト/レスポンス、エラー規約 |
-| `.agents/testing.md` | vitest(+ vitest-plugin)による自動テスト方針と、wrangler devでの手動検証手順 |
+| `.agents/testing.md` | vitest(+ vitest-plugin)による自動テスト方針と、wrangler devでの手動検証手順、スコアボードのデモ |
 | `.agents/workflow.md` | コミットメッセージ規約、PRの粒度などの作業ルール |
 
