@@ -19,8 +19,8 @@
 
 DiscordはコマンドをHTTPコールバック(`POST /discord/interactions`)で配信する。Botのゲートウェイ接続は持たない(常時起動プロセスが不要な設計に合わせる)。
 
-- `src/worker/discord/verify.ts`：`X-Signature-Ed25519` / `X-Signature-Timestamp`をWeb Crypto(`crypto.subtle.verify("Ed25519", ...)`)で検証する。セッションCookieやADMIN_API_TOKENとは別の認証経路
-- `src/worker/discord/interactions.ts`：署名検証 → PING(type 1)にはtype 1で即応答 → 設定済み`DISCORD_GUILD_ID`からのAPPLICATION_COMMAND(type 2)だけを受け付け、`recommend.ts`の結果をtype 4(即時応答)で返す。3秒以内に返す必要があるため、deferred応答(type 5)は使わない。対象外ギルドや`guild_id`欠落は403で拒否する
+- `src/worker/discord/verify.ts`：`X-Signature-Ed25519` / `X-Signature-Timestamp`をWeb Crypto(`crypto.subtle.verify("Ed25519", ...)`)で検証する。セッションCookieとは別の認証経路
+- `src/worker/discord/interactions.ts`：署名検証 → PING(type 1)にはtype 1で即応答 → 設定済み`DISCORD_ALLOWED_GUILD_ID`からのAPPLICATION_COMMAND(type 2)だけを受け付け、`recommend.ts`の結果をtype 4(即時応答)で返す。3秒以内に返す必要があるため、deferred応答(type 5)は使わない。対象外ギルドや`guild_id`欠落は403で拒否する
 - `src/worker/discord/recommend.ts`：DB非依存の純粋関数(`filterRecommendableGames` / `pickRandomGame`)。フィルタ条件の単体テストはここに書く
 
 `wrangler.jsonc`の`assets.run_worker_first`に`/discord/*`を含める。これが無いと`/api/*`等と同様、静的アセット探索が先に走りSPAへフォールバックしてしまう(`.agents/operations.md`参照)。

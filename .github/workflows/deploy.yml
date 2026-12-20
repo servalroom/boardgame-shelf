@@ -42,27 +42,20 @@ jobs:
       - run: npm ci
       - run: npm run build
 
-      # wrangler.jsonc は秘密情報を含まないが git 管理はせず、リポジトリ変数(vars)から
-      # CI実行のたびに wrangler.jsonc.example のプレースホルダーを置き換えて生成する。
-      # ローカル開発では scripts/ensure-wrangler-config.mjs で各自が同じテンプレートから作る。
-      - name: Generate wrangler.jsonc from repository variables
-        run: |
-          sed \
-            -e "s|REPLACE_WITH_D1_DATABASE_ID|${{ vars.CF_D1_DATABASE_ID }}|" \
-            -e "s|REPLACE_WITH_DISCORD_CLIENT_ID|${{ vars.DISCORD_CLIENT_ID }}|" \
-            -e "s|REPLACE_WITH_DISCORD_GUILD_ID|${{ vars.DISCORD_GUILD_ID }}|" \
-            -e "s|REPLACE_WITH_COMMA_SEPARATED_DISCORD_USER_IDS|${{ vars.ADMIN_DISCORD_IDS }}|" \
-            -e "s|REPLACE_WITH_DISCORD_PUBLIC_KEY|${{ vars.DISCORD_PUBLIC_KEY }}|" \
-            wrangler.jsonc.example > wrangler.jsonc
-
       - name: Apply D1 migrations
         run: ./node_modules/.bin/wrangler d1 migrations apply boardgame-shelf --remote
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
 
       - name: Deploy to Cloudflare Workers
-        run: ./node_modules/.bin/wrangler deploy
+        shell: bash
+        run: |
+          : "${DISCORD_ALLOWED_GUILD_ID:?missing guild ID}" "${DISCORD_ADMIN_IDS:?missing admin IDs}"
+          jq -n '{DISCORD_ALLOWED_GUILD_ID: env.DISCORD_ALLOWED_GUILD_ID, DISCORD_ADMIN_IDS: env.DISCORD_ADMIN_IDS}' |
+            ./node_modules/.bin/wrangler deploy --secrets-file /dev/stdin
         env:
+          DISCORD_ALLOWED_GUILD_ID: ${{ secrets.DISCORD_ALLOWED_GUILD_ID }}
+          DISCORD_ADMIN_IDS: ${{ secrets.DISCORD_ADMIN_IDS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CF_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
