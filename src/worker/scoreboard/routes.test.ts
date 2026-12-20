@@ -315,3 +315,59 @@ it("lets only the owner rename an active table and freezes the name for each res
     });
   }
 });
+
+it("keeps the display read-only and hides even the viewer's own score until publication", async () => {
+  const { url, read, act } = await setup();
+  const display = `${url}/display`;
+  expect((await SELF.fetch(ORIGIN + display)).status).toBe(401);
+  expect((await post(display, owner, { type: "join" })).status).toBe(404);
+  await act(owner, { type: "join" });
+  await act(admin, { type: "join" });
+  await act(owner, { type: "score", value: "12" });
+  const before = await act(admin, { type: "score", value: "-2.5" });
+  for (const cookie of [owner, admin, member]) {
+    const res = await authedFetch(display, cookie);
+    expect(res.headers.get("Cache-Control")).toContain("no-store");
+    expect(await res.json()).toEqual({
+      matchId: before.matchId,
+      roomName: before.roomName,
+      title: before.title,
+      gameRound: 1,
+      live: false,
+      low: false,
+      endedAt: null,
+      version: before.version,
+      players: ["owner", "admin"].map((displayName) => ({ displayName, avatarUrl: null, ready: true, points: null })),
+    });
+  }
+  expect(await read(admin)).toEqual(before);
+  await act(owner, { type: "publish" });
+  expect(await (await authedFetch(display, member)).json()).toMatchObject({
+    players: [{ points: 1200 }, { points: -250 }],
+  });
+  const next = await act(owner, { type: "rematch" });
+  expect(await (await authedFetch(display, owner)).json()).toMatchObject({
+    matchId: next.matchId,
+    gameRound: 2,
+    players: [
+      { points: null, ready: false },
+      { points: null, ready: false },
+    ],
+  });
+  await act(admin, { type: "delete" }, next, 204);
+  expect((await authedFetch(display, member)).status).toBe(404);
+});
+
+it("includes live zero and negative scores in participation order on the display", async () => {
+  const { url, act } = await setup({ live: true });
+  await act(member, { type: "join" });
+  await act(owner, { type: "join" });
+  await act(member, { type: "score", value: "-1.25" });
+  await act(owner, { type: "score", value: "0" });
+  expect(await (await authedFetch(`${url}/display`, admin)).json()).toMatchObject({
+    players: [
+      { displayName: "member", points: -125 },
+      { displayName: "owner", points: 0 },
+    ],
+  });
+});
