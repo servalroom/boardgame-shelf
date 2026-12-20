@@ -10,32 +10,37 @@ function useRoomFeed<T extends Room | DisplayRoom>(id: string, display: boolean)
   const [offline, setOffline] = useState(false);
   const [status, setStatus] = useState(0);
   const [lastUpdate, setLastUpdate] = useState<Date>();
+  // 取得の開始順は一時的な通信エラーの判定だけに使い、成功時は卓の版で比較する。
   const latest = useRef(0);
+  const generation = useRef(0);
   const update = useCallback((next: T) => {
     setRoom((prev) => (prev && prev.version >= next.version ? prev : next));
   }, []);
   const refresh = useCallback(async () => {
     const requestId = ++latest.current;
+    const active = generation.current;
     try {
       const res = await fetch(display ? `${path}/display` : path, { signal: AbortSignal.timeout?.(15000) });
-      if (requestId !== latest.current) return;
+      if (active !== generation.current) return;
       if (res.status === 401 && !display) {
         window.location.reload();
         return;
       }
       if ([401, 403, 404].includes(res.status)) {
+        // 終了・認証失効後に、進行中の別のGETが画面を復元しないようにする。
+        generation.current++;
         setStatus(res.status);
         setRoom(undefined);
         return;
       }
       if (!res.ok) throw Error();
       const next = await res.json();
-      if (requestId !== latest.current) return;
+      if (active !== generation.current) return;
       update(next);
       if (display) setLastUpdate(new Date());
       setOffline(false);
     } catch {
-      if (requestId === latest.current) setOffline(true);
+      if (active === generation.current && requestId === latest.current) setOffline(true);
     }
   }, [path, display, update]);
 
@@ -68,7 +73,7 @@ function useRoomFeed<T extends Room | DisplayRoom>(id: string, display: boolean)
       stopped = true;
       socket.onopen = socket.onmessage = null;
       socket.close();
-      latest.current++;
+      generation.current++;
       document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("online", refresh);
       window.clearTimeout(timer);
