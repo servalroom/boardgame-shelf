@@ -3,6 +3,10 @@ import { logout } from "../api";
 import { useAuth } from "../auth-context";
 import { Avatar } from "../components/Avatar";
 import { Die } from "../components/Die";
+import { GameListLink } from "../components/GameListLink";
+
+const tabClass =
+  "border-b-4 border-transparent px-1 py-3 sm:px-4 text-center text-base font-bold text-muted hover:bg-tint aria-[current=page]:border-action aria-[current=page]:text-action";
 
 export function Layout() {
   const { user, refresh } = useAuth();
@@ -17,16 +21,12 @@ export function Layout() {
             さーばるボドゲ部
           </Link>
           <nav aria-label="メイン" className="order-last grid w-full grid-cols-2 md:order-none md:w-auto">
-            {(["ゲーム一覧", "スコアボード"] as const).map((name, i) => (
-              <Link
-                key={name}
-                to={i ? "/score" : "/"}
-                aria-current={score === Boolean(i) ? "page" : undefined}
-                className="border-b-4 border-transparent px-1 py-3 sm:px-4 text-center text-base font-bold text-muted hover:bg-tint aria-[current=page]:border-action aria-[current=page]:text-action"
-              >
-                {name}
-              </Link>
-            ))}
+            <GameListLink aria-current={!score ? "page" : undefined} className={tabClass}>
+              ゲーム一覧
+            </GameListLink>
+            <Link to="/score" aria-current={score ? "page" : undefined} className={tabClass}>
+              スコアボード
+            </Link>
           </nav>
           {user && (
             <>

@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import type { Game } from "../../shared/types";
 import { errorMessage, listGames } from "../api";
 import { Avatar } from "../components/Avatar";
@@ -40,6 +40,7 @@ function chipClass(active: boolean): string {
 export function GameListPage() {
   const [games, setGames] = useState<Game[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -47,6 +48,42 @@ export function GameListPage() {
       .then(setGames)
       .catch((err: unknown) => setError(errorMessage(err, "一覧の取得に失敗しました")));
   }, []);
+
+  // 新規の一覧は先頭から表示し、履歴の復元はカードが並ぶまで待つ。
+  const loaded = games !== null;
+  useLayoutEffect(() => {
+    const key = window.history.state?.gameListScrollKey;
+    if (!key) window.scrollTo(0, 0);
+    else if (loaded) window.scrollTo(0, Number(sessionStorage.getItem(key)));
+  }, [loaded]);
+
+  useLayoutEffect(() => {
+    if (!loaded) return;
+    // 絞り込みで履歴が置き換わる場合も、保存先は元の一覧の履歴に固定する。
+    const state = window.history.state;
+    // 直接アクセス時の location.key は常に "default" なので履歴ごとに採番する。
+    const key =
+      state?.gameListScrollKey ?? `game-list:${location.key === "default" ? crypto.randomUUID() : location.key}`;
+    if (!state?.gameListScrollKey) {
+      window.history.replaceState({ ...state, gameListScrollKey: key }, "");
+    }
+
+    let y = window.scrollY;
+    const track = () => {
+      y = window.scrollY;
+    };
+    const save = () => {
+      if (y === 0) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, String(y));
+    };
+    window.addEventListener("scroll", track);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.removeEventListener("scroll", track);
+      window.removeEventListener("pagehide", save);
+      save();
+    };
+  }, [loaded, location.key]);
 
   const criteria = useMemo(() => parseCriteria(searchParams), [searchParams]);
 
@@ -238,6 +275,7 @@ export function GameListPage() {
           <li key={game.id}>
             <Link
               to={`/games/${game.id}`}
+              state={{ from: "game-list", search: location.search }}
               className="group block h-full overflow-hidden rounded-lg border border-line bg-white hover:border-action active:border-action"
             >
               <div className="aspect-[4/3] w-full bg-surface">
