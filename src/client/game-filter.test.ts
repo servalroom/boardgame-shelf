@@ -6,6 +6,7 @@ function makeGame(overrides: Partial<Game> = {}): Game {
   return {
     id: "game-1",
     ownerId: "owner-1",
+    ownerAvatarUrl: null,
     ownerName: "オーナー",
     registeredById: "owner-1",
     registeredByName: "オーナー",

@@ -6,6 +6,7 @@ function makeGame(overrides: Partial<Game> = {}): Game {
   return {
     id: crypto.randomUUID(),
     ownerId: "owner-1",
+    ownerAvatarUrl: null,
     ownerName: "owner",
     registeredById: "owner-1",
     registeredByName: "owner",

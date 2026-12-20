@@ -315,16 +315,21 @@ function ScoreInput({ room, user, busy, act }: Controls) {
         </button>
       </div>
       {total !== null && (
-        <div className="flex gap-5 text-sm text-slate-600">
+        <div className="mt-3 flex gap-2 text-sm font-medium">
           {totals.length > 1 && (
-            <button type="button" disabled={busy} className="py-3" onClick={() => setTotals(totals.slice(0, -1))}>
+            <button
+              type="button"
+              disabled={busy}
+              className="min-h-11 flex-1 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+              onClick={() => setTotals(totals.slice(0, -1))}
+            >
               ひとつ戻す
             </button>
           )}
           <button
             type="button"
             disabled={busy}
-            className="py-3"
+            className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-50"
             onClick={() => {
               setTotals([]);
               setValue("");

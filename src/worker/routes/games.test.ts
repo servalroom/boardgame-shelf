@@ -1,6 +1,7 @@
-import { SELF } from "cloudflare:test";
+import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import type { Game } from "../../shared/types";
+import type { Bindings } from "../env";
 import { authedFetch, createUser, ORIGIN } from "../test-helpers";
 
 const validGame = {
@@ -345,12 +346,18 @@ describe("所有者と登録者の分離", () => {
 
   it("registers a game on behalf of another member", async () => {
     await createUser("reg-owner-2");
+    const avatar = "https://example.com/owner.png";
+    await (env as unknown as Bindings).DB.prepare("UPDATE users SET avatar_url=? WHERE id=?")
+      .bind(avatar, "reg-owner-2")
+      .run();
     const { cookie } = await createUser("reg-2");
 
     const game = await createGameViaApi(cookie, { ...validGame, ownerId: "reg-owner-2" });
 
     expect(game.ownerId).toBe("reg-owner-2");
     expect(game.ownerName).toBe("reg-owner-2");
+    const games = await (await authedFetch("/api/games", cookie)).json<Game[]>();
+    expect(games.find((item) => item.id === game.id)?.ownerAvatarUrl).toBe(avatar);
     expect(game.registeredById).toBe("reg-2");
     expect(game.registeredByName).toBe("reg-2");
   });

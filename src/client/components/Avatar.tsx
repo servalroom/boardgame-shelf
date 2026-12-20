@@ -3,13 +3,13 @@ import type { User } from "../../shared/types";
 
 export function Avatar({
   person,
-  compact = false,
+  size = "normal",
 }: {
-  compact?: boolean;
+  size?: "small" | "compact" | "normal";
   person: Pick<User, "displayName" | "avatarUrl">;
 }) {
   const [failed, setFailed] = useState(false);
-  const style = `inline-flex ${compact ? "size-8" : "size-10"} shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-800`;
+  const style = `inline-flex ${size === "small" ? "size-5 text-xs" : size === "compact" ? "size-8" : "size-10"} shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-800`;
   return person.avatarUrl && !failed ? (
     <img className={style} src={person.avatarUrl} alt="" onError={() => setFailed(true)} />
   ) : (

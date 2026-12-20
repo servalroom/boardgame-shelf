@@ -34,7 +34,7 @@ export function Layout() {
                 popoverTarget="account"
                 className="grid size-12 place-items-center rounded-full hover:bg-indigo-50 focus-visible:outline-indigo-600"
               >
-                <Avatar compact person={user} />
+                <Avatar size="compact" person={user} />
               </button>
               <div
                 id="account"
