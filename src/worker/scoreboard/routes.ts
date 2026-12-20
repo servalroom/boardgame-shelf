@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import {
   canAdvance,
   canManage,
+  type DisplayRoom,
   type Match,
   type Profile,
   parsePoints,
@@ -158,6 +159,29 @@ scoreboard.get("/rooms/:id", async (c) => {
 function events(env: Bindings, id: string) {
   return env.SCORE_EVENTS.get(env.SCORE_EVENTS.idFromName(id));
 }
+scoreboard.get("/rooms/:id/display", async (c) => {
+  const room = await readRoom(c.env.DB, c.req.param("id"));
+  if (!room) return c.json(gone, 404);
+  // 共有画面ではログイン本人の得点も発表前に返さない。
+  const { matchId, title, low, live, endedAt, version } = room;
+  return c.json({
+    matchId,
+    title,
+    low,
+    live,
+    endedAt,
+    version,
+    roomName: room.roomName ?? "スコアボード",
+    gameRound: room.gameRound ?? room.round,
+    players: room.players.map(({ displayName, avatarUrl, ready, points }) => ({
+      displayName,
+      avatarUrl,
+      ready,
+      points: live || endedAt ? points : null,
+    })),
+  } satisfies DisplayRoom);
+});
+
 scoreboard.get("/rooms/:id/events", async (c) => {
   if (c.req.header("Origin") !== new URL(c.req.url).origin || c.req.header("Upgrade")?.toLowerCase() !== "websocket")
     return c.json({ error: "接続できません" }, 403);

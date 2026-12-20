@@ -15,6 +15,7 @@ import { useAuth } from "../auth-context";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/dads/Button";
 import { Input } from "../components/dads/Input";
+import { Confetti, useCelebration } from "./Confetti";
 import { api, card, dateLabel, Frame, GameForm, roomLabel, useData } from "./Home";
 import { calculateScore } from "./score-calculator";
 import { useRoom } from "./useRoom";
@@ -68,39 +69,6 @@ function Heading({ match, edit }: { match: Match; edit?: React.ReactNode }) {
     </div>
   );
 }
-const pieces = Array.from({ length: 64 }, (_, i) => i);
-function Confetti() {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const animations = Array.from(ref.current?.children ?? [], (piece, i) => {
-      const dx = (i % 2 === 0 ? 1 : -1) * (15 + (i % 17) * 2.5);
-      return piece.animate(
-        [
-          { transform: "translate(0,0)", opacity: 1 },
-          { transform: `translate(${dx * 0.6}vw,-${15 + (i % 23)}vh) rotate(180deg)`, opacity: 1, offset: 0.38 },
-          { transform: `translate(${dx}vw,48vh) rotate(540deg)`, opacity: 0 },
-        ],
-        { duration: 1700 + (i % 10) * 90, delay: (i % 8) * 25, easing: "ease-out" },
-      );
-    });
-    return () => {
-      for (const a of animations) a.cancel();
-    };
-  }, []);
-  return (
-    <div ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
-      {pieces.map((i) => (
-        <span
-          key={`piece-${i}`}
-          className="absolute top-1/2 left-1/2 h-4 w-2 opacity-0"
-          style={{ backgroundColor: ["#f59e0b", "#a78bfa", "#34d399", "#fb7185", "#38bdf8"][i % 5] }}
-        />
-      ))}
-    </div>
-  );
-}
-
 function Results({ match }: { match: Match }) {
   const first = winners(match);
   const rest = otherScores(match, first);
@@ -179,7 +147,16 @@ export function ResultPage() {
 
 function Invite() {
   const [hint, setHint] = useState("");
-  const url = location.origin + location.pathname;
+  const url = location.origin + location.pathname.replace(/\/$/, "");
+  const displayUrl = `${url}/display`;
+  async function copy(link: string) {
+    try {
+      await navigator.clipboard.writeText(link);
+      setHint(link === url ? "コピーしました" : "観戦用リンクをコピーしました");
+    } catch {
+      setHint(`次のURLをコピーしてください　${link}`);
+    }
+  }
   return (
     <section className={`${card} text-center`}>
       <h2 className="font-bold">卓に招待</h2>
@@ -205,22 +182,32 @@ function Invite() {
         >
           共有
         </Button>
-        <Button
-          variant="outline"
-          type="button"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(url);
-              setHint("コピーしました");
-            } catch {
-              setHint("上のURLを選択してコピーしてください");
-            }
-          }}
-        >
+        <Button variant="outline" type="button" onClick={() => copy(url)}>
           リンクをコピー
         </Button>
       </div>
-      <p className="text-sm" role="status">
+      <div className="mt-5 flex flex-col items-center gap-3 border-t border-line pt-5">
+        <Button asChild variant="outline">
+          <a href={displayUrl} target="_blank" rel="noopener noreferrer">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="size-6 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <path d="M12 17v4M7 21h10" />
+            </svg>
+            観戦画面を開く（別タブ）
+          </a>
+        </Button>
+        <button className="text-link min-h-11" type="button" onClick={() => copy(displayUrl)}>
+          観戦用リンクをコピー
+        </button>
+      </div>
+      <p className="text-sm wrap-anywhere" role="status">
         {hint}
       </p>
     </section>
@@ -486,10 +473,10 @@ function InProgress(props: Controls) {
             type="button"
             disabled={busy}
             onClick={() => {
-              if (confirm("自分の得点を消して観戦に戻りますか？")) act({ type: "leave" });
+              if (confirm("参加をやめると自分の得点が消えます。参加をやめますか？")) act({ type: "leave" });
             }}
           >
-            観戦に戻る
+            参加をやめる
           </button>
         )}
       </section>
@@ -507,13 +494,7 @@ function RoomView({ id }: { id: string }) {
   const { state } = useLocation();
   const navigate = useNavigate();
   const [changing, setChanging] = useState("");
-  const [celebrate, setCelebrate] = useState("");
-  const previous = useRef<Room | undefined>(undefined);
-  useEffect(() => {
-    if (room?.endedAt && previous.current?.matchId === room.matchId && !previous.current.endedAt)
-      setCelebrate(room.matchId);
-    previous.current = room;
-  }, [room]);
+  const celebrate = useCelebration(room);
   if (gone)
     return (
       <Frame>
@@ -558,7 +539,7 @@ function RoomView({ id }: { id: string }) {
       )}
       {room.endedAt ? (
         <>
-          {celebrate === room.matchId && <Confetti />}
+          {celebrate && <Confetti />}
           <Results match={room} />
           {changing === room.matchId ? (
             <GameForm

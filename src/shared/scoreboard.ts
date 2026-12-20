@@ -14,6 +14,12 @@ export type Match = GameSettings & {
   endedAt: number | null;
 };
 export type Room = Match & { version: number; expiresAt: number };
+export type DisplayPlayer = Omit<Player, "id">;
+export type DisplayRoom = Pick<Room, "matchId" | "title" | "low" | "live" | "endedAt" | "version"> & {
+  roomName: string;
+  gameRound: number;
+  players: DisplayPlayer[];
+};
 export type Summary = Pick<
   Match,
   "roomName" | "gameRound" | "roomId" | "matchId" | "round" | "title" | "owner" | "endedAt"
@@ -55,14 +61,15 @@ export function parsePoints(input: unknown) {
   const [whole, decimal = ""] = input.split(".");
   return Number(whole + decimal.padEnd(2, "0"));
 }
-export function winners(match: Match) {
+type Scores<T> = Pick<Match, "endedAt" | "low"> & { players: T[] };
+export function winners<T extends DisplayPlayer>(match: Scores<T>): T[] {
   if (!match.endedAt) return [];
   const scores = match.players.flatMap((p) => (p.points === null ? [] : [p.points]));
   const best = match.low ? Math.min(...scores) : Math.max(...scores);
   return match.players.filter((p) => p.points === best);
 }
 
-export function otherScores(match: Match, first: Player[]) {
+export function otherScores<T extends DisplayPlayer>(match: Scores<T>, first: T[]) {
   return match.players
     .filter((p) => !first.includes(p))
     .sort((a, b) => (match.low ? Number(a.points) - Number(b.points) : Number(b.points) - Number(a.points)));
