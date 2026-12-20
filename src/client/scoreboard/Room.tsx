@@ -225,12 +225,20 @@ function Invite() {
   );
 }
 
-type Controls = { room: Room; user: User; act: (a: Action) => Promise<void>; busy: boolean };
+type Controls = { room: Room; user: User; act: (a: Action) => Promise<boolean>; busy: boolean };
 function ScoreInput({ room, user, busy, act }: Controls) {
   const me = room.players.find((p) => p.id === user.id);
   const field = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState("");
   const [totals, setTotals] = useState<number[]>(() => (me?.points == null ? [] : [me.points]));
+  // 他端末での確定も反映する。修正開始で points が null になったときは直前の確定値を残す。
+  const points = me?.points;
+  useEffect(() => {
+    if (points != null) {
+      setValue("");
+      setTotals([points]);
+    }
+  }, [points]);
   if (!me)
     return (
       <div className={card}>
@@ -265,9 +273,15 @@ function ScoreInput({ room, user, busy, act }: Controls) {
   return (
     <form
       className={card}
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (save !== null && !busy) act({ type: "score", value: String(save / 100) });
+        if (save === null || busy) return;
+        const saved = await act({ type: "score", value: String(save / 100) });
+        // 同じ点数の再保存では points が変化しない。
+        if (saved && save === points) {
+          setTotals([save]);
+          setValue("");
+        }
       }}
     >
       <label className="flex items-center gap-3 font-semibold" htmlFor="score">
@@ -410,7 +424,7 @@ function InProgress(props: Controls) {
   const advance = canAdvance(room, user);
   return (
     <>
-      <ScoreInput key={playing ? (room.live ? (playing.points ?? "empty") : "private") : "spectator"} {...props} />
+      <ScoreInput key={playing ? "player" : "spectator"} {...props} />
       <section className={card}>
         <h2 className="font-bold">
           入力済み　{room.players.length - waiting.length} / {room.players.length} 人
@@ -516,7 +530,9 @@ function RoomView({ id }: { id: string }) {
           <Results match={room} />
           {changing === room.matchId ? (
             <GameForm
-              onSubmit={(settings) => act({ type: "changeGame", ...settings })}
+              onSubmit={async (settings) => {
+                await act({ type: "changeGame", ...settings });
+              }}
               onCancel={() => setChanging("")}
             />
           ) : (

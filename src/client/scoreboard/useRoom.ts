@@ -66,7 +66,7 @@ export function useRoom(id: string) {
   }, [refresh, gone, path]);
 
   async function act(action: Action) {
-    if (!room || busy) return;
+    if (!room || busy) return false;
     setBusy(true);
     setError("");
     try {
@@ -77,9 +77,11 @@ export function useRoom(id: string) {
       });
       if (next) update(next);
       else navigate("/score", { replace: true });
+      return true;
     } catch (e) {
       setError(errorMessage(e, "操作できませんでした"));
       await refresh();
+      return false;
     } finally {
       setBusy(false);
     }
