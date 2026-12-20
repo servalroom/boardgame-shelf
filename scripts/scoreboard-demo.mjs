@@ -45,7 +45,7 @@ const now = Math.floor(Date.now() / 1000);
 const sql = [
   clear,
   `
- INSERT INTO users(id,username,display_name,created_at,updated_at) VALUES ('demo-score-host','demo','デモ用の棚',unixepoch(),unixepoch());
+ INSERT INTO users(id,username,display_name,created_at,updated_at) VALUES ('demo-score-host','demo','デモ用オーナー',unixepoch(),unixepoch());
  INSERT INTO games(id,owner_id,title,min_players,max_players,created_at,updated_at) VALUES
  ('demo-score-catan','demo-score-host','カタン',3,4,unixepoch(),unixepoch()),
  ('demo-score-nimmt','demo-score-host','ニムト',2,10,unixepoch(),unixepoch());
@@ -97,4 +97,4 @@ table("ready", "発表待ちの卓", [catan, catan, nimmt, catan], 5, [1000, 900
 table("live", "入力中の卓", [nimmt], 10, me ? [null, 400, 900, 1200] : [400, 900, 1200], true);
 table("done", "発表済みの卓", [catan, nimmt, manual], 20, [1250, 1250, -125, 0]);
 local(sql.join("\n"));
-console.log("ローカル D1 にデモ用の3ルーム、31件の履歴、棚のゲーム2件を用意しました。");
+console.log("ローカル D1 にデモ用の3ルーム、31件の履歴、登録ゲーム2件を用意しました。");

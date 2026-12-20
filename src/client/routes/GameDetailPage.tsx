@@ -123,8 +123,11 @@ export function GameDetailPage() {
 
       <h1 className="mt-2 text-2xl font-bold text-gray-900">{game.title}</h1>
       <div className="my-3 flex flex-wrap gap-3 text-sm font-medium text-indigo-700">
-        <Link className="rounded-lg bg-indigo-50 p-3" to={`/score/new?game=${game.id}`}>
-          スコアボードを作成
+        <Link
+          className="rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-indigo-700"
+          to={`/score/new?game=${game.id}`}
+        >
+          このゲームでルームを作る
         </Link>
         <Link state={{ from: "game" }} className="py-3" to={`/score/results?game=${game.id}`}>
           このゲームの対戦履歴 →

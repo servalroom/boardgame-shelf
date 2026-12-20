@@ -1,7 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeAll, expect, it } from "vitest";
-import type { Action, Room, Summary } from "../../shared/scoreboard";
-import { parsePoints, winners } from "../../shared/scoreboard";
+import type { Action, Room, RoomSummary, Summary } from "../../shared/scoreboard";
+import { otherScores, parsePoints, winners } from "../../shared/scoreboard";
 import type { Bindings } from "../env";
 import { authedFetch, createUser, ORIGIN } from "../test-helpers";
 
@@ -188,6 +188,10 @@ it("keeps the table and counts each shelf game separately across participant-led
   });
   await act(admin, { type: "rematch" }, b, 409);
   const c = await finish();
+  const rooms = await (await authedFetch(path, spectator)).json<RoomSummary[]>();
+  const group = rooms.find((room) => room.roomId === c.roomId);
+  expect(group?.recent.map((item) => item.matchId)).toEqual([b.matchId, a.matchId]);
+  expect(group?.recent[0]).not.toHaveProperty("players");
   const responses = await Promise.all(
     [admin, member].map((cookie) =>
       post(url, cookie, { ...change, gameId: game.id, version: c.version, matchId: c.matchId }),
@@ -195,6 +199,11 @@ it("keeps the table and counts each shelf game separately across participant-led
   );
   expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
   expect(await read()).toMatchObject({ gameRound: 3, round: 4, gameId: game.id });
+  const updated = await (await authedFetch(path, spectator)).json<RoomSummary[]>();
+  expect(updated.find((room) => room.roomId === c.roomId)?.recent.map((item) => item.matchId)).toEqual([
+    c.matchId,
+    b.matchId,
+  ]);
   const history = await (await authedFetch(`${api}/results?game=${game.id}&room=${a.roomId}`, spectator)).json<{
     items: Summary[];
   }>();
@@ -242,4 +251,15 @@ it("validates room names and game rules", async () => {
   ]) {
     expect((await post(path, owner, { title: "test", ...options })).status).toBe(400);
   }
+});
+
+it("orders scores by the win rule and keeps tied players in join order", async () => {
+  const { read } = await setup();
+  const room = await read();
+  room.endedAt = 1;
+  room.players = [-125, 0, 100, 0, -200].map((points, i) => ({ ...room.owner, id: String(i), points, ready: true }));
+  const ids = () => otherScores(room, winners(room)).map((p) => p.id);
+  expect(ids()).toEqual(["1", "3", "0", "4"]);
+  room.low = true;
+  expect(ids()).toEqual(["0", "1", "3", "2"]);
 });

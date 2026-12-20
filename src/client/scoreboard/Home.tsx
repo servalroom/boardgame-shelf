@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
-import { defaultRoomName, type GameSettings, type Summary } from "../../shared/scoreboard";
+import { defaultRoomName, type GameSettings, type RoomSummary, type Summary } from "../../shared/scoreboard";
 import type { Game } from "../../shared/types";
 import { errorMessage, request } from "../api";
 import { playersLabel } from "../game-format";
@@ -15,7 +15,7 @@ export const input =
 
 export function Frame({
   children,
-  nav = <Link to="/score">← ルーム一覧に戻る</Link>,
+  nav = <Link to="/score">← スコアボードに戻る</Link>,
 }: {
   children: ReactNode;
   nav?: ReactNode;
@@ -58,49 +58,39 @@ export function dateLabel(seconds: number) {
 export function roomLabel(item: Pick<Summary, "roomName" | "endedAt" | "owner">) {
   return (
     item.roomName ??
-    (item.endedAt ? defaultRoomName(new Date(item.endedAt * 1000)) : `${item.owner.displayName} 主催のゲーム会`)
+    (item.endedAt ? defaultRoomName(new Date(item.endedAt * 1000)) : `${item.owner.displayName} 主催のルーム`)
   );
 }
 
-function List({ items, history = false }: { items: Summary[]; history?: boolean }) {
+function HistoryList({ items }: { items: Summary[] }) {
   const location = useLocation();
   useEffect(() => {
     const saved = sessionStorage.getItem("score-history");
-    if (history && saved?.startsWith(`${location.key}:`)) window.scrollTo(0, Number(saved.split(":")[1]));
-  }, [history, location.key]);
-  if (!items.length)
-    return (
-      <p className={`${card} text-sm text-slate-500`}>{history ? "対戦結果はありません" : "現在ルームはありません"}</p>
-    );
+    if (saved?.startsWith(`${location.key}:`)) window.scrollTo(0, Number(saved.split(":")[1]));
+  }, [location.key]);
+  if (!items.length) return <p className={`${card} text-sm text-slate-500`}>対戦結果はありません</p>;
   return (
     <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
       {items.map((item) => (
         <li key={item.matchId}>
           <Link
             className="flex items-center justify-between gap-3 p-4 hover:bg-indigo-50"
-            state={history ? { from: "history", search: location.search } : undefined}
+            state={{ from: "history", search: location.search }}
             onClick={() => {
-              if (history) sessionStorage.setItem("score-history", `${location.key}:${window.scrollY}`);
+              sessionStorage.setItem("score-history", `${location.key}:${window.scrollY}`);
             }}
-            to={history ? `/score/results/${item.matchId}` : `/score/rooms/${item.roomId}`}
+            to={`/score/results/${item.matchId}`}
           >
             <div className="min-w-0">
               <div className="text-sm font-medium text-indigo-700 wrap-anywhere">{roomLabel(item)}</div>
               <div className="mt-1 text-xs text-slate-500">
-                {history && item.endedAt ? dateLabel(item.endedAt) : `${item.owner.displayName} 主催`} · 第
+                {item.endedAt ? dateLabel(item.endedAt) : `${item.owner.displayName} 主催`} · 第
                 {item.gameRound ?? item.round}戦 · {item.count}人
               </div>
               <div className="mt-1 font-semibold wrap-anywhere">{item.title}</div>
             </div>
             <span className="shrink-0 text-sm font-medium text-indigo-700">
-              {history
-                ? item.myPoints === null
-                  ? "結果"
-                  : `自分 ${item.myPoints / 100}点`
-                : item.endedAt
-                  ? "発表済み"
-                  : "参加・観戦"}{" "}
-              ›
+              {item.myPoints === null ? "結果" : `自分 ${item.myPoints / 100}点`} ›
             </span>
           </Link>
         </li>
@@ -108,25 +98,73 @@ function List({ items, history = false }: { items: Summary[]; history?: boolean 
     </ul>
   );
 }
+function RoomGroup({ room }: { room: RoomSummary }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3">
+        <div className="min-w-0">
+          <h2 className="font-semibold wrap-anywhere">{roomLabel(room)}</h2>
+          <p className="text-xs text-slate-500 wrap-anywhere">{room.owner.displayName} 主催</p>
+        </div>
+        <Link className="shrink-0 py-2 text-sm font-medium text-indigo-700" to={`/score/results?room=${room.roomId}`}>
+          ルームの履歴 →
+        </Link>
+      </div>
+      <Link
+        className="flex items-center justify-between gap-3 p-4 hover:bg-indigo-50"
+        to={`/score/rooms/${room.roomId}`}
+      >
+        <div className="min-w-0">
+          <div className="mb-1 text-xs text-slate-500">
+            <span className={room.endedAt ? "text-slate-600" : "font-semibold text-teal-700"}>
+              {room.endedAt ? "発表済み" : "進行中"}
+            </span>{" "}
+            · 第{room.gameRound ?? room.round}戦 · {room.count}人
+          </div>
+          <p className="text-lg font-bold wrap-anywhere">{room.title}</p>
+        </div>
+        <span className="shrink-0 text-sm font-semibold text-indigo-700">ルームに入る ›</span>
+      </Link>
+      {room.recent.map((match) => (
+        <Link
+          key={match.matchId}
+          className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm hover:bg-indigo-50"
+          to={`/score/results/${match.matchId}`}
+          state={{ from: "home" }}
+        >
+          <span className="min-w-0 wrap-anywhere">
+            {match.title} <span className="text-slate-500">第{match.gameRound ?? match.round}戦</span>
+          </span>
+          <span className="shrink-0 text-indigo-700">結果を見る ›</span>
+        </Link>
+      ))}
+    </section>
+  );
+}
+
 export function ScoreHome() {
-  const { data, error } = useData<Summary[]>(`${api}/rooms`);
+  const { data, error } = useData<RoomSummary[]>(`${api}/rooms`);
   return (
     <Frame
       nav={
-        <Link to="/score/results" className="ml-auto">
-          全員の対戦履歴 →
-        </Link>
+        <>
+          <Link className={primary} to="/score/new">
+            ＋ ルームを作る
+          </Link>
+          <Link to="/score/results">全員の対戦履歴 →</Link>
+        </>
       }
     >
-      <div className="rounded-2xl bg-indigo-950 p-6 text-white">
-        <h1 className="text-2xl font-bold">みんなで得点発表</h1>
-        <p className="mt-2 mb-5 text-sm text-indigo-100">点数を持ち寄って、勝った人をお祝いしよう。</p>
-        <Link className={secondary} to="/score/new">
-          ＋ ルームを作る
-        </Link>
-      </div>
-      <h2 className="text-lg font-bold">ルーム一覧</h2>
-      {data ? <List items={data} /> : <p>{error || "読み込み中…"}</p>}
+      <h1 className="text-xl font-bold">ルーム別の対戦</h1>
+      {data ? (
+        data.length ? (
+          data.map((room) => <RoomGroup key={room.roomId} room={room} />)
+        ) : (
+          <p className={card}>現在ルームはありません</p>
+        )
+      ) : (
+        <p>{error || "読み込み中…"}</p>
+      )}
       <p className="text-sm text-slate-500">
         ルームは最終操作から24時間で終了します。発表した結果は対戦履歴に残ります。
       </p>
@@ -159,7 +197,7 @@ export function History() {
         ) : undefined
       }
     >
-      <h1 className="text-2xl font-bold">{game ? "このゲームの" : room ? "このゲーム会の" : "全員の"}対戦履歴</h1>
+      <h1 className="text-2xl font-bold">{game ? "このゲームの" : room ? "このルームの" : "全員の"}対戦履歴</h1>
       <form
         key={params.get("q")}
         className="flex gap-2"
@@ -180,7 +218,7 @@ export function History() {
           検索
         </button>
       </form>
-      {data ? <List items={data.items} history /> : <p>{error || "読み込み中…"}</p>}
+      {data ? <HistoryList items={data.items} /> : <p>{error || "読み込み中…"}</p>}
       <div className="flex items-center justify-between">
         {(page > 0 || data?.more) && <span className="text-sm text-slate-500">{page + 1}ページ目</span>}
         {page > 0 && (
@@ -222,7 +260,7 @@ export function NewRoom() {
   const game = params.get("game");
   const navigate = useNavigate();
   return (
-    <Frame>
+    <Frame nav={game ? <Link to={`/games/${encodeURIComponent(game)}`}>← ゲーム詳細に戻る</Link> : undefined}>
       <h1 className="text-2xl font-bold">ルームを作る</h1>
       <GameForm
         key={game}
@@ -304,15 +342,15 @@ export function GameForm({
               placeholder="例：カタン"
             />
           ) : (
-            <p className="text-sm text-slate-500">{selected?.ownerName} の棚</p>
+            <p className="text-sm text-slate-500">所有者　{selected?.ownerName}</p>
           )}
         </div>
       ) : (
         <section>
-          <h2 className="mb-3 font-bold">棚からゲームを選ぶ</h2>
+          <h2 className="mb-3 font-bold">ゲーム一覧から選ぶ</h2>
           <input
             type="search"
-            aria-label="棚を検索"
+            aria-label="ゲーム一覧を検索"
             className={input}
             placeholder="ゲーム名・所有者で検索"
             value={query}
@@ -322,7 +360,7 @@ export function GameForm({
             <p>{loadError || "読み込み中…"}</p>
           ) : (
             <>
-              {selection && <p>選択されたゲームは棚にありません。</p>}
+              {selection && <p>選択されたゲームは一覧にありません。</p>}
               <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100">
                 {matches.map((game) => (
                   <li key={game.id}>
@@ -363,7 +401,7 @@ export function GameForm({
       )}
       {!onCancel && (
         <label className="block text-sm font-semibold">
-          ゲーム会名
+          ルーム名
           <input
             name="roomName"
             required
@@ -376,10 +414,16 @@ export function GameForm({
       {(manual || selected) && (
         <>
           <Choice label="勝利条件" name="low" choices={["高い方が勝ち", "低い方が勝ち"]} />
-          <Choice label="得点の公開" name="live" choices={["一斉公開", "常時公開"]} />
-          <p className="text-sm leading-6 text-slate-600">
-            常時公開では保存した得点がすぐ全員に見えます。どちらも発表後の結果はログイン済みの全メンバーに公開され、履歴に残ります。
-          </p>
+          <Choice label="得点の公開" name="live" choices={["最後に公開", "常時公開"]} />
+          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">
+            <li>
+              <b>最後に公開</b>では、発表まで自分の得点だけが見えます。
+            </li>
+            <li>
+              <b>常時公開</b>では、保存した得点がすぐ全員に見えます。
+            </li>
+            <li>どちらも発表後は全メンバーが対戦履歴で結果を見られます。</li>
+          </ul>
           {error && <p role="alert">{error}</p>}
           <button type="submit" disabled={busy} className={`${primary} w-full`}>
             {onCancel ? "このゲームを開始" : "作成して招待する"}

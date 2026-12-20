@@ -6,6 +6,7 @@ import {
   canAdvance,
   canManage,
   type Match,
+  otherScores,
   type Profile,
   parsePoints,
   type Room,
@@ -35,7 +36,7 @@ function Heading({ match }: { match: Match }) {
       <p className="text-sm text-slate-600 wrap-anywhere">{roomLabel(match)}</p>
       <p className="text-sm font-semibold text-indigo-700">
         第{match.gameRound ?? match.round}戦　·　{match.low ? "低い" : "高い"}方が勝ち　·　
-        {match.live ? "常時公開" : "一斉公開"}
+        {match.live ? "常時公開" : "最後に公開"}
       </p>
       <h1 className="mt-1 text-2xl font-bold wrap-anywhere">{match.title}</h1>
       <p className="mt-1 text-sm text-slate-500">
@@ -79,19 +80,11 @@ function Confetti() {
 
 function Results({ match }: { match: Match }) {
   const first = winners(match);
-  const rest = match.players.filter((p) => !first.includes(p));
+  const rest = otherScores(match, first);
   return (
     <>
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-        <h2 className="mb-5 text-lg font-bold text-amber-900">
-          🎉{" "}
-          {first.length === match.players.length && first.length > 1
-            ? "みんな同点！"
-            : first.length > 1
-              ? "同率1位！"
-              : "1位！"}{" "}
-          おめでとう！
-        </h2>
+        <h2 className="mb-5 text-lg font-bold text-amber-900">🎉 おめでとう！</h2>
         <div className="flex flex-wrap justify-center gap-6">
           {first.map((p) => (
             <div key={p.id} className="min-w-0 wrap-anywhere">
@@ -134,6 +127,8 @@ export function ResultPage() {
           <button type="button" onClick={() => navigate(-1)}>
             ← 元の履歴一覧に戻る
           </button>
+        ) : state?.from === "home" ? (
+          <Link to="/score">← スコアボードに戻る</Link>
         ) : state?.from === "room" && data ? (
           <Link to={`/score/rooms/${data.roomId}`}>← ルームに戻る</Link>
         ) : (
@@ -148,7 +143,7 @@ export function ResultPage() {
           <Results match={data} />
           {!sameRoom && (
             <Link className={secondary} to={`/score/results?room=${data.roomId}`}>
-              このゲーム会の履歴を見る
+              このルームの履歴を見る
             </Link>
           )}
         </>
@@ -163,28 +158,49 @@ function Invite() {
   const [hint, setHint] = useState("");
   const url = location.origin + location.pathname;
   return (
-    <details className={`${card} text-center`}>
-      <summary className="cursor-pointer font-semibold text-indigo-700">招待リンク・QRコード</summary>
-      <QRCodeSVG value={url} size={168} className="mx-auto my-5" />
+    <section className={`${card} text-center`}>
+      <h2 className="font-semibold">ルームに招待</h2>
+      <QRCodeSVG value={url} size={144} className="mx-auto my-5" />
       <input className={input} readOnly aria-label="招待リンク" onFocus={(e) => e.target.select()} value={url} />
-      <button
-        type="button"
-        className={`${secondary} mt-3`}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(url);
-            setHint("コピーしました");
-          } catch {
-            setHint("上のURLを選択してコピーしてください");
-          }
-        }}
-      >
-        リンクをコピー
-      </button>
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          className={primary}
+          onClick={async () => {
+            setHint("");
+            try {
+              if (navigator.share) await navigator.share({ title: "ルームに招待", url });
+              else {
+                await navigator.clipboard.writeText(url);
+                setHint("共有用のリンクをコピーしました");
+              }
+            } catch (error) {
+              if (!(error instanceof DOMException && error.name === "AbortError"))
+                setHint("上のURLをコピーして共有してください");
+            }
+          }}
+        >
+          共有
+        </button>
+        <button
+          type="button"
+          className={secondary}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              setHint("コピーしました");
+            } catch {
+              setHint("上のURLを選択してコピーしてください");
+            }
+          }}
+        >
+          リンクをコピー
+        </button>
+      </div>
       <p className="text-sm" role="status">
         {hint}
       </p>
-    </details>
+    </section>
   );
 }
 
@@ -426,7 +442,7 @@ function RoomView({ id }: { id: string }) {
               onCancel={() => setChanging("")}
             />
           ) : (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               {canAdvance(room, user) && (
                 <>
                   <button type="button" className={primary} disabled={busy} onClick={() => act({ type: "rematch" })}>
@@ -452,7 +468,7 @@ function RoomView({ id }: { id: string }) {
         className="block text-sm font-medium text-indigo-700"
         to={`/score/results?room=${room.roomId}`}
       >
-        このゲーム会の履歴 →
+        このルームの履歴 →
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
         <span>有効期限 {dateLabel(room.expiresAt)}</span>
@@ -462,11 +478,11 @@ function RoomView({ id }: { id: string }) {
             disabled={busy}
             className="py-3 text-rose-700"
             onClick={() => {
-              if (confirm("ゲーム会を終了しますか？ 未発表の得点は消えます。発表済みの履歴は残ります。"))
+              if (confirm("ルームを終了しますか？ 未発表の得点は消えます。発表済みの履歴は残ります。"))
                 act({ type: "delete" });
             }}
           >
-            ゲーム会を終了
+            ルームを終了
           </button>
         )}
       </div>

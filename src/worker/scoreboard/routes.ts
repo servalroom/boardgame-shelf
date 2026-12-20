@@ -56,11 +56,17 @@ function toSummary(row: SummaryRow): Summary {
 
 scoreboard.get("/rooms", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT ${summary} FROM score_rooms WHERE expires_at>unixepoch() ORDER BY expires_at DESC`,
+    `SELECT ${summary},
+      (SELECT json_group_array(json_object('matchId',id,'title',json_extract(state,'$.title'),
+          'round',round,'gameRound',json_extract(state,'$.gameRound')))
+       FROM (SELECT id,state,round FROM score_matches
+             WHERE room_id=score_rooms.id AND round<json_extract(score_rooms.state,'$.round')
+             ORDER BY round DESC LIMIT 2)) AS recent
+     FROM score_rooms WHERE expires_at>unixepoch() ORDER BY expires_at DESC`,
   )
     .bind(c.get("user").id)
-    .all<SummaryRow>();
-  return c.json(results.map(toSummary));
+    .all<SummaryRow & { recent: string }>();
+  return c.json(results.map(({ recent, ...row }) => ({ ...toSummary(row), recent: JSON.parse(recent) })));
 });
 scoreboard.get("/results", async (c) => {
   const { game, room, q = "", page = "0" } = c.req.query();
@@ -101,7 +107,7 @@ async function gameSettings(db: D1Database, body: Record<string, unknown>) {
   if (typeof low !== "boolean" || typeof live !== "boolean") return { error: "勝利条件と公開方式を確認してください" };
   if (gameId !== null) {
     const game = typeof gameId === "string" ? await getGameById(db, gameId) : null;
-    if (game?.status !== "available") return { error: "棚に対象のゲームが見つかりません" };
+    if (game?.status !== "available") return { error: "ゲーム一覧に対象のゲームが見つかりません" };
     return { title: game.title, gameId: game.id, low, live };
   }
   const title = typeof body.title === "string" ? body.title.trim() : "";
@@ -114,7 +120,7 @@ scoreboard.post("/rooms", async (c) => {
   if (!isObject(body)) return c.json({ error: "入力が不正です" }, 400);
   const roomName =
     body.roomName === undefined ? defaultRoomName() : typeof body.roomName === "string" ? body.roomName.trim() : "";
-  if (!roomName || roomName.length > 100) return c.json({ error: "ゲーム会名は1〜100文字で入力してください" }, 400);
+  if (!roomName || roomName.length > 100) return c.json({ error: "ルーム名は1〜100文字で入力してください" }, 400);
   const settings = await gameSettings(c.env.DB, body);
   if ("error" in settings) return c.json(settings, 400);
   const match: Match = {

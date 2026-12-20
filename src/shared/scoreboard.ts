@@ -21,6 +21,7 @@ export type Summary = Pick<
   count: number;
   myPoints: number | null;
 };
+export type RoomSummary = Summary & { recent: Pick<Match, "title" | "matchId" | "gameRound" | "round">[] };
 export type Action =
   | { type: "join" | "leave" | "edit" | "publish" | "rematch" | "delete" }
   | ({ type: "changeGame" } & GameSettings)
@@ -53,4 +54,10 @@ export function winners(match: Match) {
   const scores = match.players.flatMap((p) => (p.points === null ? [] : [p.points]));
   const best = match.low ? Math.min(...scores) : Math.max(...scores);
   return match.players.filter((p) => p.points === best);
+}
+
+export function otherScores(match: Match, first: Player[]) {
+  return match.players
+    .filter((p) => !first.includes(p))
+    .sort((a, b) => (match.low ? Number(a.points) - Number(b.points) : Number(b.points) - Number(a.points)));
 }
