@@ -40,12 +40,12 @@ async function postInteraction(privateKey: CryptoKey, payload: unknown, override
 }
 
 beforeEach(() => {
-  bindings.DISCORD_GUILD_ID = TEST_GUILD_ID;
+  bindings.DISCORD_ALLOWED_GUILD_ID = TEST_GUILD_ID;
 });
 
 afterEach(() => {
   bindings.DISCORD_PUBLIC_KEY = "";
-  bindings.DISCORD_GUILD_ID = "";
+  bindings.DISCORD_ALLOWED_GUILD_ID = "";
 });
 
 async function createGameForRecommend(

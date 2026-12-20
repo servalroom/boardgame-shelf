@@ -3,8 +3,8 @@ npm = "12.2.3"
 node = "26.15.1"
 
 [tasks.setup]
-description = "依存関係を復元してローカル設定を準備"
-run = ["npm ci", "node scripts/ensure-wrangler-config.mjs"]
+description = "依存関係を復元"
+run = "npm ci"
 
 [tasks.ci]
 description = "静的チェック、型チェック、テスト、ビルド"
@@ -12,4 +12,4 @@ run = ["npm run check", "npm run typecheck", "npm test", "npm run build"]
 
 [tasks.dev]
 description = "ローカル D1 に変更を適用して Worker と画面を起動"
-run = ["node scripts/ensure-wrangler-config.mjs", "npm run db:local", "npm run dev:worker"]
+run = ["npm run db:local", "npm run dev:worker"]

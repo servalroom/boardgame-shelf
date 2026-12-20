@@ -9,8 +9,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "check": "biome check .",
-    "test": "node scripts/ensure-wrangler-config.mjs && vitest run",
-    "dev:worker": "node scripts/ensure-wrangler-config.mjs && vite build && wrangler dev"
+    "test": "vitest run",
+    "dev:worker": "vite build && wrangler dev"
   },
   "dependencies": {
     "hono": "5.0.3",

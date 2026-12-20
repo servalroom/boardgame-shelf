@@ -21,7 +21,7 @@ Discord側とのやり取り(トークン交換、guilds/membersの呼び出し)
 npm test
 ```
 
-`npm test`は`node scripts/ensure-wrangler-config.mjs && vitest run`を実行する。`vitest.config.ts`が`wrangler.jsonc`の存在を前提とするため、`vitest`を直接叩く前に必ず`wrangler.jsonc`を生成する連結スクリプトにしてある(`wrangler.jsonc`が既に存在すれば`ensure-wrangler-config.mjs`は何もしない)。
+テストは Git 管理下の `wrangler.jsonc` を直接読む。`vitest.config.ts` の Miniflare bindings でテスト用の値を渡すため、ローカルの `.dev.vars` は不要。
 
 ## 手動検証(実装時に整備)
 

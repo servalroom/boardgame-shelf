@@ -45,7 +45,7 @@ src/
     auth/
       discord.ts             OAuth2 (login/callback/PKCE)、Discord API呼び出し
       session.ts              セッションとOAuth stateのCookie操作
-      middleware.ts            requireAuth(セッション/管理者トークン認証)、requireSameOrigin
+      middleware.ts            requireAuth(セッション認証)、requireSameOrigin
       routes.ts                login/callback/logoutハンドラ
     routes/
       games.ts
@@ -76,7 +76,7 @@ src/
     types.ts                 server/client共通のAPI型
     constants.ts              server/client共通の定数(写真の上限など)
     authz.ts                  server/client共通の認可ロジック(canEditGame)
-wrangler.jsonc.example    wrangler.jsonc(git管理外)のテンプレート
+wrangler.jsonc            開発・テスト・本番で共通のWorker設定
 package.json
 tsconfig.json / tsconfig.worker.json
 biome.json

@@ -28,7 +28,7 @@
     {
       "binding": "DB",
       "database_name": "boardgame-shelf",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID"
+      "database_id": "e68d13e5-22dc-4396-bacd-c17242485d0a"
     }
   ],
   "r2_buckets": [
@@ -37,10 +37,9 @@
       "bucket_name": "boardgame-shelf-photos"
     }
   ],
+  "secrets": { "required": ["DISCORD_CLIENT_SECRET", "DISCORD_ALLOWED_GUILD_ID", "DISCORD_ADMIN_IDS"] },
   "vars": {
-    "DISCORD_CLIENT_ID": "REPLACE_WITH_DISCORD_CLIENT_ID",
-    "DISCORD_GUILD_ID": "REPLACE_WITH_DISCORD_GUILD_ID",
-    "ADMIN_DISCORD_IDS": "REPLACE_WITH_COMMA_SEPARATED_DISCORD_USER_IDS",
-    "DISCORD_PUBLIC_KEY": "REPLACE_WITH_DISCORD_PUBLIC_KEY"
+    "DISCORD_CLIENT_ID": "1536356205101060207",
+    "DISCORD_PUBLIC_KEY": "635f233a6abc2105a3aeac1ef1e0d6102c46134ec4ca736b702cc56d2cfdf360"
   }
 }

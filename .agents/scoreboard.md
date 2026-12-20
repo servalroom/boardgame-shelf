@@ -103,11 +103,11 @@
 - `0004_scoreboard.sql` のトリガーで公開と同じ書き込みの中で `score_matches` に結果を追加する。保存に失敗すると公開も取り消される。対戦IDとルーム内の対戦番号で二重登録を防ぐ。
 - 期限を過ぎたルームはAPIで即時に除外し、毎時17分のCronで削除する。履歴には期限を設けない。
 - ルーム単位のDurable ObjectがWebSocketで変更通知だけを送る。クライアントは通知・再接続・画面復帰時に再取得する。表示中は通知欠落に備え30秒間隔でも確認する。
-- 本番設定は `wrangler.jsonc.example` から生成される。既存のローカル `wrangler.jsonc` にはテンプレートの `durable_objects`、`migrations`、`triggers` を反映する。ローカルD1には `npx wrangler d1 migrations apply DB --local` を適用する。
+- 開発・テスト・本番で Git 管理の `wrangler.jsonc` を共用する。`mise run dev` でローカル D1 に未適用のマイグレーションを適用し、Worker を起動する。
 
 ### API
 
-すべて `/api/score` 配下。Discordセッション必須。固定管理トークンでは利用できない。書き込みとWebSocket接続ではOriginを照合する。
+すべて `/api/score` 配下。Discordセッション必須。書き込みとWebSocket接続ではOriginを照合する。
 
 | メソッド・パス | 動作 |
 | --- | --- |

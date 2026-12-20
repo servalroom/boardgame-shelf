@@ -11,7 +11,6 @@ scoreboard.use(
   requireAuth,
   async (c, next) => requireSameOrigin(c, next),
   async (c, next) => {
-    if (c.get("authMethod") !== "session") return c.json({ error: "Discordログインが必要です" }, 403);
     c.header("Cache-Control", "private, no-store");
     await next();
   },
