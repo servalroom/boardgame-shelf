@@ -36,7 +36,6 @@ export type Game = {
   bgaSlug: string | null;
   status: GameStatus;
   thumbnailUrl: string | null;
-  tagNames: string[];
   createdAt: number;
   updatedAt: number;
 };
@@ -50,14 +49,8 @@ export type GamePhoto = {
   createdAt: number;
 };
 
-export type Tag = {
-  id: string;
-  name: string;
-};
-
 export type GameDetail = Game & {
   photos: GamePhoto[];
-  tags: Tag[];
 };
 
 export type CreateGameRequest = {

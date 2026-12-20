@@ -20,7 +20,6 @@ function makeGame(overrides: Partial<Game> = {}): Game {
     bgaSlug: null,
     status: "available",
     thumbnailUrl: null,
-    tagNames: [],
     createdAt: 0,
     updatedAt: 0,
     ...overrides,
@@ -73,19 +72,12 @@ describe("filterGames", () => {
     expect(filterGames(games, { ...EMPTY_FILTER, ownerId: "owner-2" })).toHaveLength(1);
   });
 
-  it("filters by tags requiring all selected tags to match (AND)", () => {
-    const games = [makeGame({ id: "a", tagNames: ["重ゲー", "協力"] }), makeGame({ id: "b", tagNames: ["重ゲー"] })];
-    expect(filterGames(games, { ...EMPTY_FILTER, tags: ["重ゲー"] })).toHaveLength(2);
-    expect(filterGames(games, { ...EMPTY_FILTER, tags: ["重ゲー", "協力"] })).toHaveLength(1);
-    expect(filterGames(games, { ...EMPTY_FILTER, tags: ["軽ゲー"] })).toHaveLength(0);
-  });
-
   it("combines multiple criteria", () => {
     const games = [
-      makeGame({ id: "a", minPlayers: 2, maxPlayers: 4, ownerId: "owner-1", tagNames: ["重ゲー"], title: "カタン" }),
-      makeGame({ id: "b", minPlayers: 2, maxPlayers: 4, ownerId: "owner-2", tagNames: ["重ゲー"], title: "カタン" }),
+      makeGame({ id: "a", minPlayers: 2, maxPlayers: 4, ownerId: "owner-1", title: "カタン" }),
+      makeGame({ id: "b", minPlayers: 2, maxPlayers: 4, ownerId: "owner-2", title: "カタン" }),
     ];
-    const result = filterGames(games, { players: 3, keyword: "カタン", ownerId: "owner-1", tags: ["重ゲー"] });
+    const result = filterGames(games, { players: 3, keyword: "カタン", ownerId: "owner-1" });
     expect(result.map((g) => g.id)).toEqual(["a"]);
   });
 });

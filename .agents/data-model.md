@@ -65,7 +65,7 @@ CREATE TABLE game_photos (
 );
 CREATE INDEX idx_photos_game ON game_photos(game_id, sort_order);
 
--- タグ
+-- タグ（旧Workerとの互換性のため残す。現行アプリからは読み書きしない）
 CREATE TABLE tags (
   id         TEXT PRIMARY KEY,       -- UUID v4
   name       TEXT NOT NULL UNIQUE,
@@ -105,13 +105,7 @@ NOT NULL制約は付けていないが、アプリからの登録では必ず設
 DBが読まれてもセッションを復元できないようにするためである。
 詳細は`.agents/auth.md`。
 
-**タグ**：`tags`は候補リストを持たず、メンバーが自由に作成する。
-`name`をUNIQUEにして表記の重複だけは防ぐが、表記揺れ(「重ゲー」「重量級」など)の統一は運用に委ねる。
-
 **写真の保存**：アップロードはJPEGのみ受け付け、`Content-Type`ヘッダとファイル先頭のマジックバイト(`FF D8 FF`)の両方を確認する(どちらか一方の詐称に備えた二重チェック)。
 `r2_key`は`games/{game_id}/{uuid}.jpg`の形式である。
 `sort_order`は追加のたびに既存最大値+1を採番し、`0`番目をサムネイルに使う。
 `width`と`height`はクライアント側で縮小済みの画像をそのまま保存するだけなので、現状は取得も保存もしておらず常に`NULL`。
-
-**タグ名の制約**：30文字以内、trim後に空文字は不可、制御文字(`\x00`-`\x1f`、`\x7f`)は拒否する。
-バリデーションは`src/worker/routes/tags.ts`。

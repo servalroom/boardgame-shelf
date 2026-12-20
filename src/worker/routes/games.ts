@@ -6,7 +6,6 @@ import {
   listActiveGames,
   listMembers,
   listPhotosByGameId,
-  listTagsForGame,
   softDeleteGame,
   updateGame,
   userExists,
@@ -138,7 +137,8 @@ function parseUpdateGameRequest(body: unknown): UpdateGameRequest | null {
 
 export async function listGames(c: AppContext) {
   const games = await listActiveGames(c.env.DB);
-  return c.json(games);
+  // 更新前から開いている一覧は tagNames を配列として参照する。
+  return c.json(games.map((game) => ({ ...game, tagNames: [] })));
 }
 
 export async function listUsers(c: AppContext) {
@@ -173,8 +173,9 @@ export async function getGame(c: AppContext) {
   if (!game) {
     return c.json({ error: "not found" }, 404);
   }
-  const [photos, tags] = await Promise.all([listPhotosByGameId(c.env.DB, game.id), listTagsForGame(c.env.DB, game.id)]);
-  return c.json({ ...game, photos, tags });
+  const photos = await listPhotosByGameId(c.env.DB, game.id);
+  // 旧版の詳細画面が tags.map() を呼ぶため、互換用に空配列を返す。
+  return c.json({ ...game, photos, tags: [], tagNames: [] });
 }
 
 export async function patchGame(c: AppContext) {

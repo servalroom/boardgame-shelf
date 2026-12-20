@@ -19,22 +19,19 @@ API(`/api`配下)はJSONでやり取りする。
 | `GET /api/users` | メンバー一覧(`id`と`displayName`のみ)。所有者の選択と絞り込みに使う | 要 | `200` + `Member[]` |
 | `GET /api/games` | ゲーム一覧 | 要 | `200` + `Game[]` |
 | `POST /api/games` | ゲーム登録。`ownerId`未指定なら登録者自身が所有者になる | 要 | `201` + `Game` |
-| `GET /api/games/:id` | ゲーム詳細。写真とタグの一覧を含む | 要 | `200` + `GameDetail` |
+| `GET /api/games/:id` | ゲーム詳細。写真の一覧を含む | 要 | `200` + `GameDetail` |
 | `PATCH /api/games/:id` | ゲーム更新。所有者、登録者、adminのみ。`ownerId`で所有者を付け替えられる | 要 | `200` + `Game` |
 | `DELETE /api/games/:id` | ゲーム削除(論理削除)。所有者、登録者、adminのみ | 要 | `204` ボディ無し |
 | `POST /api/games/:id/photos` | 写真の追加 | 要 | `201` + `GamePhoto` |
 | `DELETE /api/photos/:id` | 写真の削除 | 要 | `204` ボディ無し |
-| `GET /api/tags` | タグ一覧 | 要 | `200` + `Tag[]` |
-| `POST /api/games/:id/tags` | ゲームへのタグ付与。未登録のタグ名なら新規作成する | 要 | `200` + そのゲームの`Tag[]` |
-| `DELETE /api/games/:id/tags/:tagId` | ゲームからタグを外す | 要 | `204` ボディ無し |
 
 `GET /auth/callback`は失敗時、state不一致なら`400 {"error": "invalid oauth state"}`、対象サーバー未参加なら`403 {"error": "not a guild member"}`を返す。
 それ以外のDiscord API障害(トークン交換やユーザー取得の失敗)なら、`302`で`/?error=login_failed`へリダイレクトする。
 ブラウザのフルページ遷移で、この応答がそのままユーザーに見える。
 
-`GET /api/games`は`Game[]`を、`GET /api/games/:id`は`GameDetail`(`Game`に`photos`と`tags`を加えた型)を返す。
-一覧が返す`Game`にも、フィルタ計算に使う`tagNames`とサムネイル1枚分のURLは含む。
-最大でも1000件程度なので、ページングを入れず全件を返し、キーワード・人数・所有者・タグの絞り込みはすべてクライアント側で行う。
+`GET /api/games`は`Game[]`を、`GET /api/games/:id`は`GameDetail`(`Game`に`photos`を加えた型)を返す。
+一覧にはサムネイル1枚分のURLを含める。更新前から開いている画面との互換性のため、一覧・詳細では `tagNames`、詳細ではさらに `tags` を空配列で返す。
+最大でも1000件程度なので、ページングを入れず全件を返し、キーワード・人数・所有者の絞り込みはすべてクライアント側で行う。
 往復が減って体感が速くなり、実装も減る。
 件数が増えて重くなったら、`(created_at, id)`を鍵とするカーソルページングに切り替える。
 
@@ -48,9 +45,6 @@ API(`/api`配下)はJSONでやり取りする。
 `POST /api/games`と`PATCH /api/games/:id`は`ownerId`を受け取れる。
 他人の持ち物を代理で登録や修正するためのもので、指定できるのは`users`に存在するIDのみである(存在しなければ400)。
 登録者(`registeredById`)は常にリクエストしたユーザー自身が入り、所有者を付け替えても変わらない。
-
-タグの付与と削除は、ゲーム本体の更新(`PATCH /api/games/:id`)と異なり所有者、登録者、adminに限らない。
-ログイン済みのメンバーなら誰でも、任意のゲームにタグを付けたり外したりできる。
 
 `bggId`と`bgaSlug`は、クライアント側で数値IDまたはスラッグへ変換してから送信する(`src/client/bgg.ts`/`bga.ts`)。
 BGGは数値文字列、またはURL(`boardgamegeek.com`配下の`/boardgame(|expansion|accessory)/{数値}/...`)から数値部分を抽出する。

@@ -470,3 +470,25 @@ describe("GET /api/users", () => {
     expect(found?.displayName).toBe("member-list-1");
   });
 });
+
+describe("retired game tags", () => {
+  it("keeps empty arrays for clients loaded before the update", async () => {
+    const { cookie } = await createUser("legacy-owner");
+    const { id } = await createGameViaApi(cookie);
+    const list = await authedFetch("/api/games", cookie);
+    expect(await list.json()).toContainEqual(expect.objectContaining({ id, ownerName: "legacy-owner", tagNames: [] }));
+    const detail = await authedFetch(`/api/games/${id}`, cookie);
+    expect(await detail.json()).toMatchObject({ id, tags: [], tagNames: [] });
+  });
+
+  it("no longer exposes tag endpoints", async () => {
+    const { cookie } = await createUser("no-tags");
+    const { id } = await createGameViaApi(cookie);
+    const path = `/api/games/${id}/tags`;
+    expect((await authedFetch("/api/tags", cookie)).status).toBe(404);
+    expect((await authedFetch(path, cookie, { method: "POST", body: JSON.stringify({ name: "test" }) })).status).toBe(
+      404,
+    );
+    expect((await authedFetch(`${path}/1`, cookie, { method: "DELETE" })).status).toBe(404);
+  });
+});
