@@ -1,5 +1,5 @@
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { type DisplayPlayer, type DisplayRoom, otherScores, winners } from "../../shared/scoreboard";
 import { Avatar } from "../components/Avatar";
@@ -186,6 +186,33 @@ function Toolbar({
   );
 }
 
+function usePageSize(count: number, version: number, qr: boolean) {
+  const body = useRef<HTMLDivElement>(null);
+  const [limit, setLimit] = useState<{ version: number; qr: boolean; size: number }>();
+  const perPage = limit?.version === version && limit.qr === qr ? limit.size : 6;
+  useEffect(() => {
+    const reset = () => setLimit(undefined);
+    window.addEventListener("resize", reset);
+    return () => window.removeEventListener("resize", reset);
+  }, []);
+
+  // 折り返しやページ番号を含めて測り、同じ卓の更新まではページ送りでも上限を維持する。
+  useLayoutEffect(() => {
+    const screen = body.current?.closest("main");
+    if (!screen || perPage <= 1 || count <= 1) return;
+    const measure = () => {
+      if (screen.offsetHeight > window.innerHeight) {
+        setLimit({ version, qr, size: Math.min(count, perPage) - 1 });
+      }
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(screen);
+    return () => observer.disconnect();
+  }, [perPage, count, version, qr]);
+  return { body, perPage };
+}
+
 function Board({
   room,
   url,
@@ -207,8 +234,8 @@ function Board({
   };
   const first = winners(scores);
   const list = room.endedAt ? otherScores(scores, first) : scores.players;
-  const longTitle = room.title.length > 22 || room.roomName.length > 30;
-  const perPage = longTitle || list.some((p) => p.displayName.length > 12) ? 3 : 6;
+  const longTitle = room.title.length > 14 || room.roomName.length > 30;
+  const { body, perPage } = usePageSize(list.length, room.version, qr);
   const perPodium = first.some((p) => p.displayName.length > 8 || String(p.points).length > 9)
     ? 1
     : list.length
@@ -217,6 +244,7 @@ function Board({
   const pages = Math.max(1, Math.ceil(list.length / perPage), Math.ceil(first.length / perPodium));
   const [index, setIndex] = useState(0);
   const page = index % pages;
+
   useEffect(() => {
     if (paused || pages < 2) return;
     const timer = window.setInterval(() => setIndex((i) => (i + 1) % pages), 8000);
@@ -245,7 +273,7 @@ function Board({
           </span>
         </div>
       </header>
-      <div className="display-body">
+      <div className="display-body" ref={body}>
         {room.endedAt ? (
           <Podium players={slice(first, perPodium)} total={first.length} />
         ) : (
