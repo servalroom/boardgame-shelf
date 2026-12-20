@@ -1,3 +1,5 @@
+import { Input } from "./dads/Input";
+
 type TextFieldProps = {
   id: string;
   label: string;
@@ -11,11 +13,11 @@ type TextFieldProps = {
 export function TextField({ id, label, value, onChange, required, placeholder, helperText }: TextFieldProps) {
   return (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-gray-700">
+      <label htmlFor={id} className="block font-bold">
         {label}
-        {required && <span className="text-red-600">*</span>}
+        {required && <span className="ml-2 text-sm text-danger">必須</span>}
       </label>
-      <input
+      <Input
         id={id}
         type="text"
         required={required}
@@ -23,9 +25,9 @@ export function TextField({ id, label, value, onChange, required, placeholder, h
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="mt-1 w-full rounded border border-gray-300 px-3 py-2.5 text-base"
+        className="mt-2"
       />
-      {helperText && <p className="mt-1 text-xs text-gray-500">{helperText}</p>}
+      {helperText && <p className="mt-1 text-sm text-muted">{helperText}</p>}
     </div>
   );
 }

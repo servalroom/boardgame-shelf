@@ -99,7 +99,7 @@ export function PhotoPicker({ value, onChange }: PhotoPickerProps) {
 
   return (
     <div>
-      <div className="flex gap-2 overflow-x-auto">
+      <div className="flex gap-2 overflow-x-auto p-2">
         {value.kept.map((photo) => (
           <PhotoThumbnail key={photo.id} src={photo.url} onRemove={() => removeKept(photo.id)} />
         ))}
@@ -107,15 +107,15 @@ export function PhotoPicker({ value, onChange }: PhotoPickerProps) {
           <PhotoThumbnail key={pending.key} src={pending.previewUrl} onRemove={() => removeAdded(pending.key)} />
         ))}
         {photoCount(value) < MAX_PHOTOS_PER_GAME && (
-          <label className="flex h-32 w-32 shrink-0 flex-col items-center justify-center rounded-lg border border-gray-300 border-dashed text-gray-500 active:bg-gray-50">
+          <label className="relative flex h-32 w-32 shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border border-outline border-dashed text-muted active:bg-surface">
             <span className="text-2xl">{processing ? "…" : "+"}</span>
             <span className="text-xs">{processing ? "読み込み中" : "写真を追加"}</span>
-            <input type="file" accept="image/*" className="hidden" onChange={handleFileSelected} />
+            <input type="file" accept="image/*" className="sr-only" onChange={handleFileSelected} />
           </label>
         )}
       </div>
       {error && (
-        <p role="alert" className="mt-1 text-sm text-red-600">
+        <p role="alert" className="mt-1 text-sm text-danger">
           {error}
         </p>
       )}
@@ -126,7 +126,7 @@ export function PhotoPicker({ value, onChange }: PhotoPickerProps) {
 function PhotoThumbnail({ src, onRemove }: { src: string; onRemove: () => void }) {
   return (
     <div className="relative shrink-0">
-      <img src={src} alt="" className="h-32 w-32 rounded-lg border border-gray-200 object-cover" />
+      <img src={src} alt="" className="h-32 w-32 rounded-lg border border-line object-cover" />
       <button
         type="button"
         onClick={onRemove}

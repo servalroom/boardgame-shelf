@@ -1,1 +1,74 @@
 @import "tailwindcss";
+
+/* DADS の青を基調にしたアプリ共通の配色 */
+@theme {
+  --font-sans: "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+  /* @digital-go-jp/design-tokens 2.1.0 から使用する色を抜粋。public/dads-license.txt 参照 */
+  --color-key-200: #c5d7fb;
+  --color-key-300: #9db7f9;
+  --color-key-900: var(--color-action);
+  --color-key-1000: var(--color-action-hover);
+  --color-key-1100: var(--color-action-active);
+  --color-key-1200: #000060;
+  --color-yellow-300: var(--color-focus);
+  --color-solid-gray-50: #f2f2f2;
+  --color-solid-gray-300: #b3b3b3;
+  --color-solid-gray-420: #949494;
+  --color-solid-gray-600: #666;
+  --color-solid-gray-800: #333;
+  --color-error-1: #ec0000;
+  --color-red-1000: #a90000;
+  --color-action: #0017c1;
+  --color-action-hover: #00118f;
+  --color-action-active: #000071;
+  --color-tint: #e8f1fe;
+  --color-tint-strong: #d9e6ff;
+  --color-ink: #1a1a1a;
+  --color-muted: #595959;
+  --color-outline: #767676;
+  --color-line: #ccc;
+  --color-surface: #f5f5f5;
+  --color-danger: #bc0000;
+  --color-success: #197a4b;
+  --color-focus: #ffd43d;
+}
+
+@layer base {
+  html {
+    color: var(--color-ink);
+    letter-spacing: 0.02em;
+    line-height: 1.7;
+    scroll-padding-top: 7rem;
+  }
+
+  button:enabled,
+  select:enabled,
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible,
+  label:has(input[type="file"]:focus-visible) {
+    outline: 4px solid black;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-focus);
+  }
+
+  ::placeholder {
+    color: var(--color-muted);
+  }
+}
+
+@layer components {
+  .text-link {
+    color: var(--color-action);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    border-radius: 0.25rem;
+  }
+
+  .text-link:hover {
+    background: var(--color-tint);
+    color: var(--color-action-hover);
+  }
+}
