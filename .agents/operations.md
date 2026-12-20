@@ -17,9 +17,9 @@
 }
 ```
 
-`DISCORD_CLIENT_SECRET`と`ADMIN_API_TOKEN`(`.agents/auth.md`参照)は`wrangler secret put`で登録し、`vars`には置かない。
+`DISCORD_CLIENT_SECRET`(`.agents/auth.md`参照)は`wrangler secret put`で登録し、`vars`には置かない。
 
-`wrangler.jsonc`自体はD1/R2のIDやDiscordのID等の非秘密情報を含むがgit管理はしない。`wrangler.jsonc.example`がテンプレートで、ローカル開発では`scripts/ensure-wrangler-config.mjs`が(存在しなければ)複製して`wrangler.jsonc`を作る。CI/デプロイ時は同じテンプレートのプレースホルダーをGitHub Actionsのrepository variablesで置き換えて都度生成する。
+`wrangler.jsonc` は Git 管理外。ローカル起動の初回だけ `cp -n wrangler.example.jsonc wrangler.jsonc` で作り、ID を設定する。既存ファイルは上書きしない。テストはテンプレートを直接読み、デプロイ時だけ GitHub Actions の repository variables でプレースホルダーを置き換える。
 
 ## `run_worker_first`の必要性
 
@@ -46,7 +46,7 @@ GitHub Actionsは`ci.yml`と`deploy.yml`の2ワークフローに分かれる。
 `deploy.yml`の手順:
 
 1. `npm run build`でクライアントをビルド
-2. `wrangler.jsonc.example`のプレースホルダーをrepository variablesで置き換えて`wrangler.jsonc`を生成
+2. `wrangler.example.jsonc`のプレースホルダーをrepository variablesで置き換えて`wrangler.jsonc`を生成
 3. `wrangler d1 migrations apply boardgame-shelf --remote`でD1マイグレーションを適用
 4. `wrangler deploy`
 

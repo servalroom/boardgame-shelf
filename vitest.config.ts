@@ -6,7 +6,7 @@ export default defineConfig({
     cloudflareTest(async () => {
       const migrations = await readD1Migrations("migrations");
       return {
-        wrangler: { configPath: "./wrangler.jsonc" },
+        wrangler: { configPath: "./wrangler.example.jsonc" },
         miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
       };
     }),

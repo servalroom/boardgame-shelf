@@ -43,8 +43,7 @@ jobs:
       - run: npm run build
 
       # wrangler.jsonc は秘密情報を含まないが git 管理はせず、リポジトリ変数(vars)から
-      # CI実行のたびに wrangler.jsonc.example のプレースホルダーを置き換えて生成する。
-      # ローカル開発では scripts/ensure-wrangler-config.mjs で各自が同じテンプレートから作る。
+      # CI実行のたびに wrangler.example.jsonc のプレースホルダーを置き換えて生成する。
       - name: Generate wrangler.jsonc from repository variables
         run: |
           sed \
@@ -53,7 +52,7 @@ jobs:
             -e "s|REPLACE_WITH_DISCORD_GUILD_ID|${{ vars.DISCORD_GUILD_ID }}|" \
             -e "s|REPLACE_WITH_COMMA_SEPARATED_DISCORD_USER_IDS|${{ vars.ADMIN_DISCORD_IDS }}|" \
             -e "s|REPLACE_WITH_DISCORD_PUBLIC_KEY|${{ vars.DISCORD_PUBLIC_KEY }}|" \
-            wrangler.jsonc.example > wrangler.jsonc
+            wrangler.example.jsonc > wrangler.jsonc
 
       - name: Apply D1 migrations
         run: ./node_modules/.bin/wrangler d1 migrations apply boardgame-shelf --remote

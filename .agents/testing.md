@@ -21,7 +21,7 @@ Discord側とのやり取り(トークン交換、guilds/membersの呼び出し)
 npm test
 ```
 
-`npm test`は`node scripts/ensure-wrangler-config.mjs && vitest run`を実行する。`vitest.config.ts`が`wrangler.jsonc`の存在を前提とするため、`vitest`を直接叩く前に必ず`wrangler.jsonc`を生成する連結スクリプトにしてある(`wrangler.jsonc`が既に存在すれば`ensure-wrangler-config.mjs`は何もしない)。
+`vitest.config.ts` で `wrangler.configPath` に `wrangler.example.jsonc` を指定する。CIとローカルのテストで同じテンプレートを直接読むため、テスト用のコピーは不要。
 
 ## 手動検証(実装時に整備)
 
@@ -29,6 +29,7 @@ npm test
 
 ```bash
 mise run setup
+cp -n wrangler.example.jsonc wrangler.jsonc
 mise run dev  # ローカルD1を更新し、ビルド済みクライアントとAPIを起動
 ```
 
