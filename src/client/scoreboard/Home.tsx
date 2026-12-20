@@ -8,7 +8,7 @@ import {
   type Summary,
 } from "../../shared/scoreboard";
 import type { Game } from "../../shared/types";
-import { errorMessage, request } from "../api";
+import { ApiError, errorMessage, request } from "../api";
 import { useAuth } from "../auth-context";
 import { playersLabel } from "../game-format";
 export const api = "/api/score";
@@ -405,17 +405,27 @@ export function NewRoom() {
         initial={game}
         submitLabel={table ? "この卓で開始" : "卓を立てる"}
         onSubmit={async (settings) => {
-          const result = await request<{ roomId: string }>(
-            table ? `${api}/rooms/${encodeURIComponent(table.roomId)}` : `${api}/rooms`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(
-                table ? { ...settings, type: "changeGame", matchId: table.matchId, version: table.version } : settings,
-              ),
-            },
-          );
-          navigate(`/score/rooms/${result.roomId}`, { replace: true });
+          try {
+            const result = await request<{ roomId: string }>(
+              table ? `${api}/rooms/${encodeURIComponent(table.roomId)}` : `${api}/rooms`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(
+                  table
+                    ? { ...settings, type: "changeGame", matchId: table.matchId, version: table.version }
+                    : settings,
+                ),
+              },
+            );
+            navigate(`/score/rooms/${result.roomId}`, { replace: true });
+          } catch (err) {
+            if (!table || !(err instanceof ApiError) || err.status !== 409) throw err;
+            navigate(`/score/rooms/${encodeURIComponent(table.roomId)}`, {
+              replace: true,
+              state: { tableConflict: true },
+            });
+          }
         }}
       />
     </Frame>

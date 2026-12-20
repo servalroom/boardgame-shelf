@@ -10,6 +10,14 @@ import type {
   User,
 } from "../shared/types";
 
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function readErrorMessage(res: Response): Promise<string> {
   const body = (await res.json().catch(() => null)) as ErrorResponse | null;
   return body?.error ?? `request failed: ${res.status} ${res.url}`;
@@ -25,7 +33,7 @@ export function errorMessage(err: unknown, fallback: string): string {
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, credentials: "include" });
   if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+    throw new ApiError(res.status, await readErrorMessage(res));
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }

@@ -489,6 +489,8 @@ export function RoomPage() {
 function RoomView({ id }: { id: string }) {
   const { user } = useAuth();
   const { room, busy, error, act, gone } = useRoom(id);
+  const { state } = useLocation();
+  const navigate = useNavigate();
   const [changing, setChanging] = useState("");
   const [celebrate, setCelebrate] = useState("");
   const previous = useRef<Room | undefined>(undefined);
@@ -515,6 +517,21 @@ function RoomView({ id }: { id: string }) {
   const manage = canManage(room, user);
   return (
     <Frame>
+      {state?.tableConflict && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          卓の状態が変わったため、最新の状態を表示しています。対戦内容を確認してください。
+          <button
+            type="button"
+            className="shrink-0 p-2 font-semibold"
+            onClick={() => navigate(".", { replace: true, state: null })}
+          >
+            閉じる
+          </button>
+        </div>
+      )}
       <Heading
         match={room}
         edit={room.owner.id === user.id && <Rename key={room.roomName} room={room} act={act} busy={busy} />}
