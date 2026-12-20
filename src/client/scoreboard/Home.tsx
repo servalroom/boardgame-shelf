@@ -54,6 +54,7 @@ export function useData<T>(path: string) {
 
 export function dateLabel(seconds: number) {
   return new Date(seconds * 1000).toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo",
     year: "numeric",
     month: "numeric",
     day: "numeric",
