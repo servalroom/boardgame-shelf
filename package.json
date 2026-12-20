@@ -6,8 +6,6 @@
   "scripts": {
     "dev": "vite",
     "db:local": "wrangler d1 migrations apply DB --local",
-    "demo:score": "node scripts/scoreboard-demo.mjs",
-    "demo:clear": "node scripts/scoreboard-demo.mjs clear",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "check": "biome check .",
