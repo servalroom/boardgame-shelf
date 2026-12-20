@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import type { Game } from "../../shared/types";
 import { errorMessage, listGames } from "../api";
 import { Avatar } from "../components/Avatar";
@@ -40,6 +40,7 @@ function chipClass(active: boolean): string {
 export function GameListPage() {
   const [games, setGames] = useState<Game[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
@@ -47,6 +48,13 @@ export function GameListPage() {
       .then(setGames)
       .catch((err: unknown) => setError(errorMessage(err, "一覧の取得に失敗しました")));
   }, []);
+
+  // 読み込み中はページの高さが足りないので、カードが並んでから復元する。
+  const loaded = games !== null;
+  useLayoutEffect(() => {
+    const y = window.history.state?.gameListScrollY;
+    if (loaded && typeof y === "number") window.scrollTo(0, y);
+  }, [loaded]);
 
   const criteria = useMemo(() => parseCriteria(searchParams), [searchParams]);
 
@@ -238,6 +246,11 @@ export function GameListPage() {
           <li key={game.id}>
             <Link
               to={`/games/${game.id}`}
+              state={{ from: "game-list", search: location.search }}
+              onClick={() => {
+                // React Router のキーや履歴番号を保ち、この一覧の履歴だけに記録する。
+                window.history.replaceState({ ...window.history.state, gameListScrollY: window.scrollY }, "");
+              }}
               className="group block h-full overflow-hidden rounded-lg border border-line bg-white hover:border-action active:border-action"
             >
               <div className="aspect-[4/3] w-full bg-surface">

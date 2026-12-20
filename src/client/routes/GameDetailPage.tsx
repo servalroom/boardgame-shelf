@@ -8,6 +8,7 @@ import { bgaUrl } from "../bga";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/dads/Button";
 import { Input } from "../components/dads/Input";
+import { GameListLink } from "../components/GameListLink";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { playersLabel, playTimeLabel } from "../game-format";
 import { TableChoices } from "../scoreboard/Home";
@@ -77,9 +78,7 @@ export function GameDetailPage() {
     return (
       <main className="mx-auto max-w-2xl p-4">
         <p className="text-muted">ゲームが見つかりませんでした。</p>
-        <Link to="/" className="text-link">
-          一覧に戻る
-        </Link>
+        <GameListLink className="text-link">一覧に戻る</GameListLink>
       </main>
     );
   }
@@ -123,9 +122,7 @@ export function GameDetailPage() {
 
   return (
     <main className="mx-auto max-w-2xl p-4">
-      <Link to="/" className="text-sm text-link">
-        ← 一覧に戻る
-      </Link>
+      <GameListLink className="text-sm text-link">← 一覧に戻る</GameListLink>
 
       <h1 className="mt-2 text-2xl font-bold text-ink">{game.title}</h1>
       <div className="my-3 flex flex-wrap gap-3 text-sm font-medium text-action">
