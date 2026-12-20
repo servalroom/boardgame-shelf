@@ -29,7 +29,7 @@ boardgame-shelfは、ボードゲーム会で「今日は5人だけど何がで�
 ## ディレクトリ構成
 
 ```
-migrations/              D1マイグレーション(wrangler d1 migrations)
+migrations/              D1マイグレーション(cf d1 migrations)
   0001_init.sql
   0002_add_registered_by.sql
   0003_add_bga_slug.sql
@@ -76,7 +76,7 @@ src/
     types.ts                 server/client共通のAPI型
     constants.ts              server/client共通の定数(写真の上限など)
     authz.ts                  server/client共通の認可ロジック(canEditGame)
-wrangler.jsonc            開発・テスト・本番で共通のWorker設定
+cloudflare.config.ts            開発・テスト・本番で共通のWorker設定
 package.json
 tsconfig.json / tsconfig.worker.json
 biome.json
@@ -94,14 +94,13 @@ biome.json
 | 画像ストレージ | R2 |
 | フロントエンド | React + Vite(SPA) + Tailwind CSS |
 | ルーティング(SPA内) | React Router v8、Library Mode(SSRを使わないSPAなので、Framework Modeは採用しない) |
-| デプロイ | Wrangler(手動 or GitHub Actions。詳細は`.agents/operations.md`) |
+| デプロイ | Cloudflare CLI(手動 or GitHub Actions。詳細は`.agents/operations.md`) |
 | フォーマッタ/リンタ | Biome v2系(2スペース、行幅120、ダブルクォート) |
 | テスト | vitest 5 + `@cloudflare/vitest-plugin`(Workers環境をMiniflareでエミュレートし、D1/R2バインディングに対して実行。詳細は`.agents/testing.md`) |
 | パッケージマネージャ | npm |
 
-- クライアントは `vite build` で静的アセットを出力し、`wrangler.jsonc` の `assets` にディレクトリを指定する
-- Worker本体(`src/worker/index.ts`)はビルド不要。`wrangler dev`/`wrangler deploy` が内部でesbuildバンドルするため、別途のビルドステップは要らない
-- 開発用スクリプトは2つある。`npm run dev`(`vite`のみ)はクライアントのHMRは効くがAPIへのプロキシが無いため`/api/*`等は解決しない。`npm run dev:worker`(`vite build && wrangler dev`)は`wrangler dev`の`assets`機能でビルド済みクライアントとAPIを1プロセスで配信するが、クライアントの変更は`vite build`をやり直すまで反映されない(HMR無し)
+- `npm run build` は `cf build` を通してViteでWorkerとSPAをビルドし、`.cloudflare/output/` に出力する。
+- `mise run dev` はローカルD1を更新し、`npm run dev`（`cf dev`）でSPAとAPIを同時に起動する。Discordのリダイレクト先に合わせ、Viteのポートは8787に固定する。
 - 状態管理はログイン中ユーザー情報のみ軽量なReact Contextで共有し、それ以外は各画面のローカルstateとする。Redux等のグローバル状態管理ライブラリは規模的に不要と判断し導入しない
 - フォームはreact-hook-form等を使わず、controlled componentsで素朴に書く。入力項目数が少ないため
 
@@ -114,4 +113,4 @@ biome.json
 - 写真は1ゲームあたり5枚まで、1枚あたり2MBまでとする(`src/shared/constants.ts`が正。他ドキュメントはこの節を参照する)
 - 表示名はDiscordの名前をそのまま使う。サイト内で個別に変更する機能は持たず、ログインのたびにDiscord側の最新の名前で上書きする
 - タグ(`tags`と中間テーブル`game_tags`)は候補リストや承認フローを設けず、メンバーなら誰でも新規作成し任意のゲームに付与できる自由記述とする
-- 公開ドメインは `servalroom.com` のサブドメイン `game.servalroom.com` を使う。`wrangler.jsonc`の`routes`に`custom_domain: true`で設定し、`wrangler deploy`時にCloudflare側のCustom Domainとして自動アタッチされる。旧ドメイン`game.oykdn.com`はCloudflareのRedirect Rulesで`game.servalroom.com`へ301リダイレクトする(Worker側の設定ではないためこのリポジトリでは管理しない)
+- 公開ドメインは `servalroom.com` のサブドメイン `game.servalroom.com` を使う。`cloudflare.config.ts`の`worker.domains`に設定し、`cf deploy --prebuilt`時にCloudflare側のCustom Domainとして自動アタッチされる。旧ドメイン`game.oykdn.com`はCloudflareのRedirect Rulesで`game.servalroom.com`へ301リダイレクトする(Worker側の設定ではないためこのリポジトリでは管理しない)

@@ -19,6 +19,6 @@ boardgame-shelfは、ボードゲーム会向けに、各自の持つゲーム�
 | `.agents/data-model.md` | D1のテーブル定義とマイグレーション方針 |
 | `.agents/auth.md` | Discord OAuth2の流れ、セッション、権限(member/admin) |
 | `.agents/api-contract.md` | `/api/*` のエンドポイント一覧とリクエスト/レスポンス、エラー規約 |
-| `.agents/testing.md` | vitest(+ vitest-plugin)による自動テスト方針と、wrangler devでの手動検証手順 |
+| `.agents/testing.md` | vitest(+ vitest-plugin)による自動テスト方針と、cf devでの手動検証手順 |
 | `.agents/workflow.md` | コミットメッセージ規約、PRの粒度などの作業ルール |
 
