@@ -1,0 +1,602 @@
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
+import {
+  type Action,
+  canAdvance,
+  canManage,
+  type Match,
+  otherScores,
+  type Room,
+  winners,
+} from "../../shared/scoreboard";
+import type { User } from "../../shared/types";
+import { useAuth } from "../auth-context";
+import { Avatar } from "../components/Avatar";
+import { api, card, dateLabel, Frame, GameForm, input, primary, roomLabel, secondary, useData } from "./Home";
+import { calculateScore } from "./score-calculator";
+import { useRoom } from "./useRoom";
+
+function Rename({ room, act, busy }: Pick<Controls, "room" | "act" | "busy">) {
+  const [editing, setEditing] = useState(false);
+  if (!editing)
+    return (
+      <button type="button" className="ml-3 text-sm font-medium text-indigo-700 py-2" onClick={() => setEditing(true)}>
+        卓名を変更
+      </button>
+    );
+  return (
+    <form
+      className="my-2 space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const roomName = String(new FormData(e.currentTarget).get("name")).trim();
+        if (roomName === room.roomName) setEditing(false);
+        else act({ type: "rename", roomName });
+      }}
+    >
+      <input className={input} aria-label="卓名" name="name" required maxLength={100} defaultValue={roomLabel(room)} />
+      <p className="text-xs text-slate-600">発表済みの結果には当時の卓名が残ります。</p>
+      <div className="flex gap-2">
+        <button className={primary} type="submit" disabled={busy}>
+          保存
+        </button>
+        <button className={secondary} type="button" onClick={() => setEditing(false)}>
+          キャンセル
+        </button>
+      </div>
+    </form>
+  );
+}
+function Heading({ match, edit }: { match: Match; edit?: React.ReactNode }) {
+  return (
+    <div>
+      <div className="text-sm text-slate-600 wrap-anywhere">
+        {roomLabel(match)}
+        {edit}
+      </div>
+      <p className="text-sm font-semibold text-indigo-700">
+        第{match.gameRound ?? match.round}戦　·　{match.low ? "低い" : "高い"}方が勝ち　·　
+        {match.live ? "常時公開" : "最後に公開"}
+      </p>
+      <h1 className="mt-1 text-2xl font-bold wrap-anywhere">{match.title}</h1>
+      <p className="mt-1 text-sm text-slate-500">
+        {match.owner.displayName} 主催 {match.endedAt && ` · ${dateLabel(match.endedAt)}`}
+      </p>
+    </div>
+  );
+}
+const pieces = Array.from({ length: 64 }, (_, i) => i);
+function Confetti() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animations = Array.from(ref.current?.children ?? [], (piece, i) => {
+      const dx = (i % 2 === 0 ? 1 : -1) * (15 + (i % 17) * 2.5);
+      return piece.animate(
+        [
+          { transform: "translate(0,0)", opacity: 1 },
+          { transform: `translate(${dx * 0.6}vw,-${15 + (i % 23)}vh) rotate(180deg)`, opacity: 1, offset: 0.38 },
+          { transform: `translate(${dx}vw,48vh) rotate(540deg)`, opacity: 0 },
+        ],
+        { duration: 1700 + (i % 10) * 90, delay: (i % 8) * 25, easing: "ease-out" },
+      );
+    });
+    return () => {
+      for (const a of animations) a.cancel();
+    };
+  }, []);
+  return (
+    <div ref={ref} aria-hidden="true" className="pointer-events-none fixed inset-0 z-20 overflow-hidden">
+      {pieces.map((i) => (
+        <span
+          key={`piece-${i}`}
+          className="absolute top-1/2 left-1/2 h-4 w-2 opacity-0"
+          style={{ backgroundColor: ["#f59e0b", "#a78bfa", "#34d399", "#fb7185", "#38bdf8"][i % 5] }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Results({ match }: { match: Match }) {
+  const first = winners(match);
+  const rest = otherScores(match, first);
+  return (
+    <>
+      <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
+        <h2 className="mb-5 text-lg font-bold text-amber-900">🎉 おめでとう！</h2>
+        <div className="flex flex-wrap justify-center gap-6">
+          {first.map((p) => (
+            <div key={p.id} className="min-w-0 wrap-anywhere">
+              <Avatar person={p} />
+              <div className="mt-2 font-semibold">{p.displayName}</div>
+              <div className="text-3xl font-bold">
+                {Number(p.points) / 100}
+                <span className="text-base"> 点</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+      {rest.length > 0 && (
+        <ul className={`${card} divide-y divide-slate-100 py-1`}>
+          {rest.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 py-3">
+              <Avatar person={p} />
+              <span className="min-w-0 flex-1 wrap-anywhere">{p.displayName}</span>
+              <span>{Number(p.points) / 100} 点</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+export function ResultPage() {
+  const { id } = useParams();
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const history = state?.from === "history";
+  const sameRoom = history && new URLSearchParams(state.search).has("room");
+  const { data, error } = useData<Match>(`${api}/results/${encodeURIComponent(id ?? "")}`);
+  return (
+    <Frame
+      nav={
+        history ? (
+          <button type="button" onClick={() => navigate(-1)}>
+            ← 元の履歴一覧に戻る
+          </button>
+        ) : state?.from === "home" ? (
+          <Link to="/score">← スコアボードに戻る</Link>
+        ) : state?.from === "room" && data ? (
+          <Link to={`/score/rooms/${data.roomId}`}>← 卓に戻る</Link>
+        ) : (
+          <Link to="/score/results">全員の対戦履歴を見る</Link>
+        )
+      }
+    >
+      <p className="font-bold">対戦結果</p>
+      {data ? (
+        <>
+          <Heading match={data} />
+          <Results match={data} />
+          {!sameRoom && (
+            <Link className={secondary} to={`/score/results?room=${data.roomId}`}>
+              この卓の履歴を見る
+            </Link>
+          )}
+        </>
+      ) : (
+        <p>{error || "読み込み中…"}</p>
+      )}
+    </Frame>
+  );
+}
+
+function Invite() {
+  const [hint, setHint] = useState("");
+  const url = location.origin + location.pathname;
+  return (
+    <section className={`${card} text-center`}>
+      <h2 className="font-semibold">卓に招待</h2>
+      <QRCodeSVG value={url} size={144} className="mx-auto my-5" />
+      <input className={input} readOnly aria-label="招待リンク" onFocus={(e) => e.target.select()} value={url} />
+      <div className="mt-3 flex flex-wrap justify-center gap-2">
+        <button
+          type="button"
+          className={primary}
+          onClick={async () => {
+            setHint("");
+            try {
+              if (navigator.share) await navigator.share({ title: "卓に招待", url });
+              else {
+                await navigator.clipboard.writeText(url);
+                setHint("共有用のリンクをコピーしました");
+              }
+            } catch (error) {
+              if (!(error instanceof DOMException && error.name === "AbortError"))
+                setHint("上のURLをコピーして共有してください");
+            }
+          }}
+        >
+          共有
+        </button>
+        <button
+          type="button"
+          className={secondary}
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(url);
+              setHint("コピーしました");
+            } catch {
+              setHint("上のURLを選択してコピーしてください");
+            }
+          }}
+        >
+          リンクをコピー
+        </button>
+      </div>
+      <p className="text-sm" role="status">
+        {hint}
+      </p>
+    </section>
+  );
+}
+
+type Controls = { room: Room; user: User; act: (a: Action) => Promise<boolean>; busy: boolean };
+function ScoreInput({ room, user, busy, act }: Controls) {
+  const me = room.players.find((p) => p.id === user.id);
+  const field = useRef<HTMLInputElement>(null);
+  const [value, setValue] = useState("");
+  const [totals, setTotals] = useState<number[]>(() => (me?.points == null ? [] : [me.points]));
+  // 他端末での確定も反映する。修正開始で points が null になったときは直前の確定値を残す。
+  const points = me?.points;
+  useEffect(() => {
+    if (points != null) {
+      setValue("");
+      setTotals([points]);
+    }
+  }, [points]);
+  if (!me)
+    return (
+      <div className={card}>
+        <p className="mb-3 text-sm font-medium">観戦中 · {user.displayName}</p>
+        <button type="button" className={`${primary} w-full`} disabled={busy} onClick={() => act({ type: "join" })}>
+          プレイヤーとして参加
+        </button>
+        <p className="mt-3 text-xs leading-5 text-slate-500">
+          観戦のみなら操作は不要です。発表後の得点はメンバー全員の履歴に残ります。
+        </p>
+      </div>
+    );
+  if (me.ready && !room.live)
+    return (
+      <div className={`${card} flex items-center justify-between gap-2`}>
+        <div>
+          あなたの得点 <b>{Number(me.points) / 100} 点</b>
+        </div>
+        <button type="button" className={secondary} disabled={busy} onClick={() => act({ type: "edit" })}>
+          修正する
+        </button>
+      </div>
+    );
+  const total = totals.at(-1) ?? null;
+  const { add, subtract, save, invalid } = calculateScore(total, value);
+  function apply(next: number | null) {
+    if (next === null) return;
+    setTotals([...totals, next]);
+    setValue("");
+    field.current?.focus();
+  }
+  return (
+    <form
+      className={card}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (save === null || busy) return;
+        const saved = await act({ type: "score", value: String(save / 100) });
+        // 同じ点数の再保存では points が変化しない。
+        if (saved && save === points) {
+          setTotals([save]);
+          setValue("");
+        }
+      }}
+    >
+      <label className="flex items-center gap-3 font-semibold" htmlFor="score">
+        <Avatar person={me} />
+        {me.displayName} の得点
+      </label>
+      <div className="mt-3 flex gap-2">
+        <input
+          ref={field}
+          aria-describedby="score-help"
+          className={input}
+          inputMode="decimal"
+          autoComplete="off"
+          placeholder="点数"
+          disabled={busy}
+          id="score"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        {(
+          [
+            ["＋", "足し算", add],
+            ["−", "引き算", subtract],
+          ] as const
+        ).map(([symbol, label, next]) => (
+          <button
+            type="button"
+            className={`${secondary} min-w-12 text-xl`}
+            key={label}
+            aria-label={label}
+            disabled={busy || next === null}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => apply(next)}
+          >
+            {symbol}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <output htmlFor="score" className="min-w-0 text-lg font-semibold text-indigo-700 wrap-anywhere">
+          {total === null && save !== null ? "入力値" : "合計"} {(total ?? save ?? 0) / 100} 点
+        </output>
+        <button type="submit" className={`${primary} shrink-0`} disabled={save === null || busy}>
+          {room.live ? "保存" : "確定"}
+        </button>
+      </div>
+      {total !== null && (
+        <div className="mt-3 flex gap-2 text-sm font-medium">
+          {totals.length > 1 && (
+            <button
+              type="button"
+              disabled={busy}
+              className="min-h-11 flex-1 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+              onClick={() => setTotals(totals.slice(0, -1))}
+            >
+              ひとつ戻す
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={busy}
+            className="min-h-11 flex-1 rounded-xl border border-slate-300 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            onClick={() => {
+              setTotals([]);
+              setValue("");
+              field.current?.focus();
+            }}
+          >
+            クリア
+          </button>
+        </div>
+      )}
+      <p id="score-help" className="mt-2 text-xs leading-5 text-slate-500">
+        {invalid
+          ? "整数12桁、小数2桁以内で点数を入力してください。"
+          : value.trim() && total !== null
+            ? "＋で合計に足すか、−で合計から引いてください。"
+            : "点数を入力して＋で足し、−で引きます。"}
+        {room.live ? "保存すると合計点が全員に表示されます。" : "発表まで自分だけに見えます。"}
+      </p>
+    </form>
+  );
+}
+
+function Publish({ room, busy, act }: Controls) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const verb = room.live ? "ゲーム終了" : "発表する";
+  return (
+    <>
+      <button type="button" className={`${primary} w-full`} disabled={busy} onClick={() => dialog.current?.showModal()}>
+        {verb}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="publish-title"
+        className="m-auto w-96 max-w-[92vw] rounded-2xl p-5 text-slate-900 backdrop:bg-slate-950/50"
+      >
+        <h2 id="publish-title" className="font-bold text-lg wrap-anywhere">
+          {room.title} 第{room.gameRound ?? room.round}戦
+        </h2>
+        <p className="my-3">この{room.players.length}人の得点を発表しますか？</p>
+        <ul className="max-h-[35vh] overflow-auto space-y-2">
+          {room.players.map((p) => (
+            <li key={p.id} className="flex items-center gap-2 wrap-anywhere">
+              <Avatar person={p} />
+              {p.displayName}
+            </li>
+          ))}
+        </ul>
+        <p className="my-4 text-sm text-slate-600">
+          結果は全メンバーに公開され、履歴に残ります。発表後は変更できません。
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={secondary} onClick={() => dialog.current?.close()}>
+            キャンセル
+          </button>
+          <button
+            type="button"
+            className={primary}
+            disabled={busy}
+            onClick={() => {
+              dialog.current?.close();
+              act({ type: "publish" });
+            }}
+          >
+            {verb}
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+function InProgress(props: Controls) {
+  const { room, user, busy, act } = props;
+  const manage = canManage(room, user);
+  const waiting = room.players.filter((p) => !p.ready);
+  const ready = room.players.length > 0 && !waiting.length;
+  const playing = room.players.find((p) => p.id === user.id);
+  const advance = canAdvance(room, user);
+  return (
+    <>
+      <ScoreInput key={playing ? "player" : "spectator"} {...props} />
+      <section className={card}>
+        <h2 className="font-bold">
+          入力済み　{room.players.length - waiting.length} / {room.players.length} 人
+        </h2>
+        <ul className="mt-2 divide-y divide-slate-100">
+          {room.players.map((p) => (
+            <li key={p.id} className="flex items-center gap-2 py-3 text-sm">
+              <Avatar person={p} />
+              <span className="min-w-0 flex-1 wrap-anywhere">
+                {p.displayName}
+                {room.owner.id === p.id && "（オーナー）"}
+              </span>
+              <span className={p.ready ? "font-semibold text-teal-700" : "text-slate-500"}>
+                {p.ready ? (room.live ? `${Number(p.points) / 100} 点` : "✓ 確定") : "未入力"}
+              </span>
+              {manage && !p.ready && p.id !== user.id && (
+                <button
+                  type="button"
+                  className="px-1 py-3 text-rose-700"
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm(`${p.displayName} を参加者から外しますか？`)) act({ type: "remove", id: p.id });
+                  }}
+                >
+                  外す
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p role="status" className="my-3 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-900 wrap-anywhere">
+          {!room.players.length
+            ? "参加者を待っています"
+            : waiting.length
+              ? `${waiting.map((p) => p.displayName).join("、")} の入力を待っています`
+              : advance
+                ? "全員の入力が完了しました！"
+                : "結果発表を待っています"}
+        </p>
+        {advance && ready && <Publish key={room.version} {...props} />}
+        {playing && (
+          <button
+            className="mt-2 w-full py-3 text-sm text-slate-600"
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (confirm("自分の得点を消して観戦に戻りますか？")) act({ type: "leave" });
+            }}
+          >
+            観戦に戻る
+          </button>
+        )}
+      </section>
+    </>
+  );
+}
+
+export function RoomPage() {
+  const { id } = useParams();
+  return <RoomView id={id ?? ""} key={id} />;
+}
+function RoomView({ id }: { id: string }) {
+  const { user } = useAuth();
+  const { room, busy, error, act, gone } = useRoom(id);
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const [changing, setChanging] = useState("");
+  const [celebrate, setCelebrate] = useState("");
+  const previous = useRef<Room | undefined>(undefined);
+  useEffect(() => {
+    if (room?.endedAt && previous.current?.matchId === room.matchId && !previous.current.endedAt)
+      setCelebrate(room.matchId);
+    previous.current = room;
+  }, [room]);
+  if (gone)
+    return (
+      <Frame>
+        <p>卓が削除されたか、有効期限が切れました。</p>
+        <Link className={secondary} to={`/score/results?room=${id}`}>
+          過去の結果を見る
+        </Link>
+      </Frame>
+    );
+  if (!room || !user)
+    return (
+      <Frame>
+        <p>{error || "読み込み中…"}</p>
+      </Frame>
+    );
+  const manage = canManage(room, user);
+  return (
+    <Frame>
+      {state?.tableConflict && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          卓の状態が変わったため、最新の状態を表示しています。対戦内容を確認してください。
+          <button
+            type="button"
+            className="shrink-0 p-2 font-semibold"
+            onClick={() => navigate(".", { replace: true, state: null })}
+          >
+            閉じる
+          </button>
+        </div>
+      )}
+      <Heading
+        match={room}
+        edit={room.owner.id === user.id && <Rename key={room.roomName} room={room} act={act} busy={busy} />}
+      />
+      {error && (
+        <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">
+          {error}
+        </p>
+      )}
+      {room.endedAt ? (
+        <>
+          {celebrate === room.matchId && <Confetti />}
+          <Results match={room} />
+          {changing === room.matchId ? (
+            <GameForm
+              onSubmit={async (settings) => {
+                await act({ type: "changeGame", ...settings });
+              }}
+              onCancel={() => setChanging("")}
+            />
+          ) : (
+            <div className="flex flex-wrap justify-center gap-2">
+              {canAdvance(room, user) && (
+                <>
+                  <button type="button" className={primary} disabled={busy} onClick={() => act({ type: "rematch" })}>
+                    もう一度遊ぶ
+                  </button>
+                  <button type="button" className={secondary} disabled={busy} onClick={() => setChanging(room.matchId)}>
+                    別のゲームを遊ぶ
+                  </button>
+                </>
+              )}
+              <Link state={{ from: "room" }} to={`/score/results/${room.matchId}`} className={secondary}>
+                今回の結果を開く
+              </Link>
+            </div>
+          )}
+        </>
+      ) : (
+        <InProgress key={room.matchId} room={room} user={user} act={act} busy={busy} />
+      )}
+      <Invite />
+      <Link
+        state={{ from: "room" }}
+        className="block text-sm font-medium text-indigo-700"
+        to={`/score/results?room=${room.roomId}`}
+      >
+        この卓の履歴 →
+      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+        <span>有効期限 {dateLabel(room.expiresAt)}</span>
+        {manage && (
+          <button
+            type="button"
+            disabled={busy}
+            className="py-3 text-rose-700"
+            onClick={() => {
+              if (confirm("卓を閉じますか？ 未発表の得点は消えます。発表済みの履歴は残ります。"))
+                act({ type: "delete" });
+            }}
+          >
+            卓を閉じる
+          </button>
+        )}
+      </div>
+    </Frame>
+  );
+}

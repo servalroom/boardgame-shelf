@@ -6,6 +6,7 @@ type GameRow = {
   id: string;
   owner_id: string;
   owner_name: string;
+  owner_avatar_url: string | null;
   registered_by_id: string | null;
   registered_by_name: string | null;
   title: string;
@@ -24,7 +25,7 @@ type GameRow = {
 };
 
 const GAME_COLUMNS_WITH_THUMBNAIL = `
-  g.id, g.owner_id, COALESCE(u.display_name, '(不明なユーザー)') AS owner_name,
+  g.id, g.owner_id, COALESCE(u.display_name, '(不明なユーザー)') AS owner_name, u.avatar_url AS owner_avatar_url,
   g.registered_by_id, r.display_name AS registered_by_name,
   g.title, g.min_players, g.max_players,
   g.play_time_min, g.play_time_max, g.note, g.bgg_id, g.bga_slug, g.status, g.created_at, g.updated_at,
@@ -64,6 +65,7 @@ function toGame(row: GameRow): Game {
     id: row.id,
     ownerId: row.owner_id,
     ownerName: row.owner_name,
+    ownerAvatarUrl: row.owner_avatar_url,
     registeredById: row.registered_by_id,
     registeredByName: row.registered_by_name,
     title: row.title,

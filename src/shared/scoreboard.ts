@@ -1,0 +1,69 @@
+import type { User } from "./types";
+
+export type Profile = Pick<User, "id" | "displayName" | "avatarUrl">;
+export type Player = Profile & { ready: boolean; points: number | null };
+export type GameSettings = { title: string; gameId: string | null; low: boolean; live: boolean };
+export type Match = GameSettings & {
+  roomName?: string;
+  gameRound?: number;
+  roomId: string;
+  matchId: string;
+  round: number;
+  owner: Profile;
+  players: Player[];
+  endedAt: number | null;
+};
+export type Room = Match & { version: number; expiresAt: number };
+export type Summary = Pick<
+  Match,
+  "roomName" | "gameRound" | "roomId" | "matchId" | "round" | "title" | "owner" | "endedAt"
+> & {
+  count: number;
+  myPoints: number | null;
+};
+export type RoomSummary = Summary &
+  Pick<Match, "gameId"> & {
+    players: Omit<Player, "points">[];
+    version: number;
+    recent: Pick<Match, "title" | "matchId" | "gameRound" | "round">[];
+  };
+export type Action =
+  | { type: "join" | "leave" | "edit" | "publish" | "rematch" | "delete" }
+  | ({ type: "changeGame" } & GameSettings)
+  | { type: "rename"; roomName: string }
+  | { type: "remove"; id: string }
+  | { type: "score"; value: string };
+
+export function canManage(room: Pick<Match, "owner">, user: User) {
+  return user.role === "admin" || room.owner.id === user.id;
+}
+
+export function canAdvance(room: Match | RoomSummary, user: User) {
+  return canManage(room, user) || room.players.some((p) => p.id === user.id);
+}
+
+export function defaultRoomName(date = new Date()) {
+  return (
+    new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" }).format(date) +
+    " ボドゲ会"
+  );
+}
+
+// 小数を浮動小数点の乗算で丸めず、100倍した整数で保存する。
+export function parsePoints(input: unknown) {
+  if (typeof input !== "string" || !/^-?\d{1,12}(\.\d{1,2})?$/.test(input)) return null;
+  const [whole, decimal = ""] = input.split(".");
+  return Number(whole + decimal.padEnd(2, "0"));
+}
+export function winners(match: Match) {
+  if (!match.endedAt) return [];
+  const scores = match.players.flatMap((p) => (p.points === null ? [] : [p.points]));
+  const best = match.low ? Math.min(...scores) : Math.max(...scores);
+  return match.players.filter((p) => p.points === best);
+}
+
+export function otherScores(match: Match, first: Player[]) {
+  return match.players
+    .filter((p) => !first.includes(p))
+    .sort((a, b) => (match.low ? Number(a.points) - Number(b.points) : Number(b.points) - Number(a.points)));
+}

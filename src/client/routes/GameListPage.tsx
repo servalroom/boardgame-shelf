@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import type { Game } from "../../shared/types";
 import { errorMessage, listGames } from "../api";
+import { Avatar } from "../components/Avatar";
 import { filterGames, type GameFilterCriteria, MAX_PLAYER_FILTER } from "../game-filter";
 import { playersLabel } from "../game-format";
 
@@ -16,6 +17,15 @@ function parseCriteria(params: URLSearchParams): GameFilterCriteria {
     ownerId: params.get("owner"),
     tags: params.getAll("tag"),
   };
+}
+
+function Owner({ game }: { game: Game }) {
+  return (
+    <>
+      <Avatar size="small" person={{ displayName: game.ownerName, avatarUrl: game.ownerAvatarUrl }} />
+      <span className="truncate">{game.ownerName}</span>
+    </>
+  );
 }
 
 function chipClass(active: boolean): string {
@@ -39,11 +49,11 @@ export function GameListPage() {
 
   const owners = useMemo(() => {
     if (!games) return [];
-    const map = new Map<string, string>();
+    const map = new Map<string, Game>();
     for (const g of games) {
-      map.set(g.ownerId, g.ownerName);
+      map.set(g.ownerId, g);
     }
-    return [...map.entries()].sort((a, b) => a[1].localeCompare(b[1], "ja"));
+    return [...map.entries()].sort((a, b) => a[1].ownerName.localeCompare(b[1].ownerName, "ja"));
   }, [games]);
 
   const tags = useMemo(() => {
@@ -87,7 +97,7 @@ export function GameListPage() {
 
   return (
     <main className="mx-auto max-w-4xl p-4 pb-24">
-      <h1 className="mb-4 text-xl font-bold text-gray-900">ゲーム一覧</h1>
+      <h1 className="sr-only">ゲーム一覧</h1>
 
       <div className="mb-4 space-y-3">
         <input
@@ -115,15 +125,15 @@ export function GameListPage() {
 
         {owners.length > 0 && (
           <div className="flex flex-wrap gap-2">
-            {owners.map(([id, name]) => (
+            {owners.map(([id, game]) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => toggleOwner(id)}
                 aria-pressed={criteria.ownerId === id}
-                className={chipClass(criteria.ownerId === id)}
+                className={`${chipClass(criteria.ownerId === id)} inline-flex max-w-full items-center gap-1.5`}
               >
-                {name}
+                <Owner game={game} />
               </button>
             ))}
           </div>
@@ -186,7 +196,9 @@ export function GameListPage() {
               <div className="p-3">
                 <p className="truncate font-semibold text-gray-900">{game.title}</p>
                 <p className="text-sm text-gray-600">{playersLabel(game)}</p>
-                <p className="truncate text-xs text-gray-400">{game.ownerName}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
+                  <Owner game={game} />
+                </p>
               </div>
             </Link>
           </li>
@@ -198,7 +210,17 @@ export function GameListPage() {
         aria-label="ゲームを登録"
         className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-2xl text-white shadow-lg active:bg-indigo-700"
       >
-        +
+        <svg
+          aria-hidden="true"
+          width="28"
+          height="28"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        >
+          <path d="M12 4v16M4 12h16" />
+        </svg>
       </Link>
     </main>
   );

@@ -23,6 +23,7 @@ export type Game = {
   id: string;
   ownerId: string;
   ownerName: string;
+  ownerAvatarUrl: string | null;
   registeredById: string | null;
   registeredByName: string | null;
   title: string;

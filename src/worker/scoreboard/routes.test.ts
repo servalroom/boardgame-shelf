@@ -1,0 +1,317 @@
+import { env, SELF } from "cloudflare:test";
+import { beforeAll, expect, it } from "vitest";
+import type { Action, Room, RoomSummary, Summary } from "../../shared/scoreboard";
+import { otherScores, parsePoints, winners } from "../../shared/scoreboard";
+import type { Bindings } from "../env";
+import { authedFetch, createUser, ORIGIN } from "../test-helpers";
+import { friends } from "./table-names";
+
+const api = "/api/score";
+const path = `${api}/rooms`;
+const db = (env as unknown as Bindings).DB;
+const post = (url: string, cookie: string, body: unknown) =>
+  authedFetch(url, cookie, { method: "POST", body: JSON.stringify(body) });
+let owner: string, member: string, admin: string;
+beforeAll(async () => {
+  owner = (await createUser("owner")).cookie;
+  member = (await createUser("member")).cookie;
+  admin = (await createUser("admin", "admin")).cookie;
+});
+async function setup(options = {}) {
+  const { roomId } = await (await post(path, owner, { title: "対戦", ...options })).json<{ roomId: string }>();
+  const url = `${path}/${roomId}`;
+  const read = async (cookie = owner) => (await authedFetch(url, cookie)).json<Room>();
+  const act = async (cookie: string, action: Action, room?: Room, status = 200) => {
+    const current = room ?? (await read(cookie));
+    const res = await post(url, cookie, { ...action, version: current.version, matchId: current.matchId });
+    expect(res.status).toBe(status);
+    return res.status === 200 ? res.json<Room>() : current;
+  };
+  return { owner, member, admin, act, url, read };
+}
+it("requires Discord login and same origin", async () => {
+  expect((await SELF.fetch(ORIGIN + path)).status).toBe(401);
+  const { owner, url } = await setup();
+  expect((await SELF.fetch(ORIGIN + url, { method: "POST", headers: { Cookie: owner } })).status).toBe(403);
+  expect((await post(path, owner, {})).status).toBe(400);
+});
+it("hides scores, checks the owner and revision, preserves history for all members after deletion", async () => {
+  const { owner, member, admin, act, read, url } = await setup({ low: true });
+  await act(member, { type: "score", value: "1" }, undefined, 403);
+  const start = await read();
+  await Promise.all([act(owner, { type: "join" }, start), act(member, { type: "join" }, start)]);
+  await act(member, { type: "score", value: "-5.25" });
+  expect((await read(admin)).players.every((p) => p.points === null)).toBe(true);
+  expect((await read()).players.every((p) => p.points === null)).toBe(true);
+  expect((await read(member)).players.find((p) => p.id === "member")?.points).toBe(-525);
+  await act(owner, { type: "publish" }, undefined, 409);
+  const ready = await act(owner, { type: "score", value: "0" });
+  await act(member, { type: "edit" });
+  await act(owner, { type: "publish" }, ready, 409);
+  await act(member, { type: "score", value: "-5.25" });
+  const spectator = (await createUser("spectator")).cookie;
+  await act(spectator, { type: "publish" }, undefined, 403);
+  await act(member, { type: "delete" }, undefined, 403);
+  const done = await act(admin, { type: "publish" });
+  expect(winners(done).map((p) => p.id)).toEqual(["member"]);
+  await act(owner, { type: "publish" }, done, 409);
+  await act(spectator, { type: "rematch" }, done, 403);
+  const next = await act(owner, { type: "rematch" });
+  expect(next.round).toBe(2);
+  expect(next.players.every((p) => !p.ready && p.points === null)).toBe(true);
+  await act(member, { type: "score", value: "1" }, done, 409);
+  await act(admin, { type: "delete" }, next, 204);
+  expect((await authedFetch(url, owner)).status).toBe(404);
+  const history = await (
+    await authedFetch(`${api}/results?room=${done.roomId}&q=${encodeURIComponent("対戦")}`, spectator)
+  ).json<{
+    items: Summary[];
+  }>();
+  expect(history.items).toHaveLength(1);
+  expect(history.items[0].myPoints).toBeNull();
+  expect(await (await authedFetch(`${api}/results/${done.matchId}`, spectator)).json()).toMatchObject({
+    players: done.players,
+  });
+});
+it("allows live updates and tied winners, expires only the room", async () => {
+  const { owner, member, read, act, url } = await setup({ live: true });
+  await act(member, { type: "join" });
+  await act(owner, { type: "join" });
+  await act(member, { type: "score", value: "1.999" }, undefined, 400);
+  await act(member, { type: "score", value: "1.11" });
+  expect((await read()).players[0].points).toBe(111);
+  await act(member, { type: "score", value: "2" });
+  await act(owner, { type: "score", value: "2.00" });
+  const result = await act(owner, { type: "publish" });
+  expect(winners(result)).toHaveLength(2);
+  await db.prepare("UPDATE score_rooms SET expires_at=unixepoch() WHERE id=?").bind(result.roomId).run();
+  expect((await authedFetch(url, owner)).status).toBe(404);
+  expect((await authedFetch(`${api}/results/${result.matchId}`, member)).status).toBe(200);
+});
+it("sends only change notifications", async () => {
+  const { owner, admin, act, url } = await setup();
+  const res = await authedFetch(`${url}/events`, admin, { headers: { Upgrade: "websocket", Origin: ORIGIN } });
+  const socket = res.webSocket;
+  if (!socket) throw Error(`No WebSocket: ${res.status}`);
+  socket.accept();
+  const notification = new Promise((resolve) =>
+    socket.addEventListener("message", (event) => resolve(event.data), { once: true }),
+  );
+  await act(owner, { type: "join" });
+  expect(await notification).toBe("changed");
+  socket.close();
+});
+it("keeps exact hundredths", () => {
+  expect(parsePoints("-0.01")).toBe(-1);
+  expect(parsePoints("7.1")).toBe(710);
+  expect(parsePoints("")).toBeNull();
+  expect(parsePoints("1e5")).toBeNull();
+});
+
+it("keeps spectators out of the count and allows the creator and admin to remove a pending player", async () => {
+  const { act, read, owner, admin, member } = await setup();
+  await act(owner, { type: "publish" }, undefined, 409);
+  await act(member, { type: "join" });
+  await act(member, { type: "join" });
+  expect((await read(admin)).players).toHaveLength(1);
+  await act(member, { type: "remove", id: "member" }, undefined, 403);
+  await act(admin, { type: "remove", id: "member" });
+  await act(member, { type: "join" });
+  await act(owner, { type: "remove", id: "member" });
+  expect((await read()).players).toEqual([]);
+  await act(owner, { type: "join" });
+  await act(owner, { type: "leave" });
+  expect((await read()).players).toEqual([]);
+});
+
+it("stores only one result for simultaneous publish attempts and keeps games linked by id", async () => {
+  const game = await (await post("/api/games", owner, { title: "カタン", minPlayers: 3 })).json<{ id: string }>();
+  expect(game.id).toBeTruthy();
+  const { act, url } = await setup({ gameId: game.id });
+  await act(owner, { type: "join" });
+  await act(member, { type: "join" });
+  await act(member, { type: "score", value: "-1" });
+  const current = await act(owner, { type: "score", value: "0" });
+  const body = { type: "publish", version: current.version, matchId: current.matchId };
+  const responses = await Promise.all([post(url, owner, body), post(url, admin, body)]);
+  expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+  const history = await (await authedFetch(`${api}/results?game=${game.id}`, member)).json<{ items: Summary[] }>();
+  expect(history.items).toHaveLength(1);
+  expect(history.items[0].myPoints).toBe(-100);
+  expect(winners(await (await authedFetch(`${api}/results/${current.matchId}`, admin)).json<Room>())[0].id).toBe(
+    "owner",
+  );
+});
+
+it("rejects cross-origin sockets and unauthenticated history readers", async () => {
+  const { url } = await setup();
+  expect(
+    (
+      await authedFetch(`${url}/events`, member, {
+        headers: { Origin: "https://elsewhere.example", Upgrade: "websocket" },
+      })
+    ).status,
+  ).toBe(403);
+  expect((await SELF.fetch(`${ORIGIN}${api}/results`)).status).toBe(401);
+  expect((await SELF.fetch(`${ORIGIN}${api}/results/not-a-match`)).status).toBe(401);
+});
+
+it("keeps the table and counts each shelf game separately across participant-led rounds", async () => {
+  const spectator = (await createUser("observer")).cookie;
+  const game = await (await post("/api/games", owner, { title: "カタン", minPlayers: 3 })).json<{ id: string }>();
+  const { act, read, url } = await setup({ roomName: "  日曜会 ", gameId: game.id, low: true });
+  const change = { type: "changeGame", title: "カタン", gameId: null, low: false, live: true } as const;
+  const start = await act(member, { type: "join" });
+  expect(start).toMatchObject({ roomName: "日曜会", title: "カタン", gameRound: 1 });
+  await act(member, change, start, 409);
+  async function finish() {
+    await act(member, { type: "score", value: "0" });
+    return act(member, { type: "publish" });
+  }
+  const a = await finish();
+  await act(spectator, change, a, 403);
+  await act(member, { ...change, gameId: "invalid" }, a, 400);
+  await act(member, { ...change, title: " " }, a, 400);
+  const second = await act(member, { type: "rematch" });
+  expect(second).toMatchObject({ gameRound: 2, round: 2, low: true, live: false, gameId: game.id });
+  const b = await finish();
+  const manual = await act(member, change, b);
+  expect(manual).toMatchObject({
+    roomId: a.roomId,
+    gameRound: 1,
+    round: 3,
+    owner: a.owner,
+    roomName: a.roomName,
+    live: true,
+    low: false,
+    gameId: null,
+    players: [{ id: "member", ready: false, points: null }],
+  });
+  await act(admin, { type: "rematch" }, b, 409);
+  const c = await finish();
+  const rooms = await (await authedFetch(path, spectator)).json<RoomSummary[]>();
+  const group = rooms.find((room) => room.roomId === c.roomId);
+  expect(group?.recent.map((item) => item.matchId)).toEqual([b.matchId, a.matchId]);
+  expect(group?.recent[0]).not.toHaveProperty("players");
+  const responses = await Promise.all(
+    [admin, member].map((cookie) =>
+      post(url, cookie, { ...change, gameId: game.id, version: c.version, matchId: c.matchId }),
+    ),
+  );
+  expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect(await read()).toMatchObject({ gameRound: 3, round: 4, gameId: game.id });
+  const updated = await (await authedFetch(path, spectator)).json<RoomSummary[]>();
+  expect(updated.find((room) => room.roomId === c.roomId)?.recent.map((item) => item.matchId)).toEqual([
+    c.matchId,
+    b.matchId,
+  ]);
+  const history = await (await authedFetch(`${api}/results?game=${game.id}&room=${a.roomId}`, spectator)).json<{
+    items: Summary[];
+  }>();
+  expect(history.items.map((item) => item.matchId)).toEqual([b.matchId, a.matchId]);
+  expect(history.items[0]).toMatchObject({ gameRound: 2, roomName: "日曜会" });
+  expect(await (await authedFetch(`${api}/results/${a.matchId}`, member)).json()).toMatchObject({
+    title: "カタン",
+    round: 1,
+    low: true,
+  });
+});
+
+it("paginates matching history and preserves legacy results", async () => {
+  const { read } = await setup();
+  const { roomName: _, gameRound: __, ...legacy } = await read();
+  const rows = Array.from({ length: 21 }, (_, i) =>
+    db
+      .prepare("INSERT INTO score_matches(id,room_id,round,ended_at,state) VALUES (?,?,?,?,?)")
+      .bind(
+        String(i),
+        legacy.roomId,
+        i + 1,
+        i + 1,
+        JSON.stringify({ ...legacy, matchId: String(i), round: i + 1, endedAt: i + 1, title: "Trial" }),
+      ),
+  );
+  await db.batch(rows);
+  const page = async (n: number) =>
+    (await authedFetch(`${api}/results?room=${legacy.roomId}&q=trial&page=${n}`, member)).json<{
+      items: Summary[];
+      more: boolean;
+    }>();
+  expect((await page(0)).items).toHaveLength(20);
+  expect(await page(0)).toMatchObject({ more: true });
+  expect(await page(1)).toMatchObject({ items: [{ round: 1, title: "Trial" }], more: false });
+});
+
+it("validates room names and game rules", async () => {
+  for (const options of [
+    { roomName: " " },
+    { roomName: "あ".repeat(101) },
+    { live: "false" },
+    { low: 1 },
+    { gameId: 1 },
+  ]) {
+    expect((await post(path, owner, { title: "test", ...options })).status).toBe(400);
+  }
+});
+
+it("orders scores by the win rule and keeps tied players in join order", async () => {
+  const { read } = await setup();
+  const room = await read();
+  room.endedAt = 1;
+  room.players = [-125, 0, 100, 0, -200].map((points, i) => ({ ...room.owner, id: String(i), points, ready: true }));
+  const ids = () => otherScores(room, winners(room)).map((p) => p.id);
+  expect(ids()).toEqual(["1", "3", "0", "4"]);
+  room.low = true;
+  expect(ids()).toEqual(["0", "1", "3", "2"]);
+});
+
+it("assigns unique Friends names concurrently, numbers overflow and reuses expired names", async () => {
+  const list = async () => (await authedFetch(path, owner)).json<RoomSummary[]>();
+  const initial = await list();
+  const used = initial.filter((row) => friends.some((friend) => row.roomName === `${friend}卓`)).length;
+  const tables = await Promise.all(
+    Array.from({ length: friends.length - used + 1 }, () => post(path, owner, { title: "ゲーム" })),
+  );
+  expect(tables.every((r) => r.status === 201)).toBe(true);
+  const rows = await list();
+  const names = new Set(rows.map((row) => row.roomName));
+  expect(names.size).toBe(initial.length + tables.length);
+  for (const friend of friends) expect(names.has(`${friend}卓`)).toBe(true);
+  expect(rows.filter((row) => row.roomName?.endsWith("卓 2"))).toHaveLength(1);
+  const name = `${friends[0]}卓`;
+  await db
+    .prepare("UPDATE score_rooms SET expires_at=unixepoch() WHERE json_extract(state,'$.roomName')=?")
+    .bind(name)
+    .run();
+  expect((await (await setup()).read()).roomName).toBe(name);
+});
+
+it("lets only the owner rename an active table and freezes the name for each result", async () => {
+  const { act, read } = await setup({ roomName: "窓際" });
+  await setup({ roomName: "奥" });
+  const rename = { type: "rename", roomName: "入口" } as const;
+  await act(admin, rename, undefined, 403);
+  await act(member, rename, undefined, 403);
+  await act(owner, { ...rename, roomName: " " }, undefined, 400);
+  await act(owner, { ...rename, roomName: " 奥 " }, undefined, 409);
+  const before = await read();
+  await act(owner, { type: "join" });
+  await act(owner, rename, before, 409);
+  await act(owner, { type: "score", value: "5" });
+  const list = await (await authedFetch(path, member)).json<RoomSummary[]>();
+  const table = list.find((t) => t.roomId === before.roomId);
+  expect(table?.players[0]).toMatchObject({ ready: true, id: "owner" });
+  expect(table?.players[0]).not.toHaveProperty("points");
+  const done = await act(owner, { type: "publish" });
+  const changed = await act(owner, rename);
+  expect(changed.roomName).toBe("入口");
+  await act(owner, { type: "rematch" });
+  await act(owner, { type: "score", value: "1" });
+  const next = await act(owner, { type: "publish" });
+  await act(owner, { type: "delete" }, next, 204);
+  for (const result of [done, next]) {
+    expect(await (await authedFetch(`${api}/results/${result.matchId}`, member)).json()).toMatchObject({
+      roomName: result.roomName,
+    });
+  }
+});

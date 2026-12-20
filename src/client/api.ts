@@ -10,6 +10,14 @@ import type {
   User,
 } from "../shared/types";
 
+export class ApiError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 async function readErrorMessage(res: Response): Promise<string> {
   const body = (await res.json().catch(() => null)) as ErrorResponse | null;
   return body?.error ?? `request failed: ${res.status} ${res.url}`;
@@ -22,10 +30,10 @@ export function errorMessage(err: unknown, fallback: string): string {
 // credentials:"include"とエラー処理の反復をここに集約する。204(ボディ無し)は
 // undefinedを返す。404→nullや401→nullのような呼び出し元固有のステータス処理は
 // ここに混ぜず、各関数で個別に行う
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, credentials: "include" });
   if (!res.ok) {
-    throw new Error(await readErrorMessage(res));
+    throw new ApiError(res.status, await readErrorMessage(res));
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }
