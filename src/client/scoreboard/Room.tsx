@@ -7,28 +7,15 @@ import {
   canManage,
   type Match,
   otherScores,
-  type Profile,
-  parsePoints,
   type Room,
   winners,
 } from "../../shared/scoreboard";
 import type { User } from "../../shared/types";
 import { useAuth } from "../auth-context";
+import { Avatar } from "../components/Avatar";
 import { api, card, dateLabel, Frame, GameForm, input, primary, roomLabel, secondary, useData } from "./Home";
+import { scoreTotal } from "./score-expression";
 import { useRoom } from "./useRoom";
-
-function Avatar({ person }: { person: Profile }) {
-  const [failed, setFailed] = useState(false);
-  const style =
-    "inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-800";
-  return person.avatarUrl && !failed ? (
-    <img className={style} src={person.avatarUrl} alt="" onError={() => setFailed(true)} />
-  ) : (
-    <span aria-hidden="true" className={style}>
-      {Array.from(person.displayName)[0]}
-    </span>
-  );
-}
 
 function Rename({ room, act, busy }: Pick<Controls, "room" | "act" | "busy">) {
   const [editing, setEditing] = useState(false);
@@ -241,6 +228,7 @@ function Invite() {
 type Controls = { room: Room; user: User; act: (a: Action) => Promise<void>; busy: boolean };
 function ScoreInput({ room, user, busy, act }: Controls) {
   const me = room.players.find((p) => p.id === user.id);
+  const field = useRef<HTMLInputElement>(null);
   const [value, setValue] = useState(me?.points == null ? "" : String(me.points / 100));
   if (!me)
     return (
@@ -265,13 +253,20 @@ function ScoreInput({ room, user, busy, act }: Controls) {
         </button>
       </div>
     );
-  const valid = parsePoints(value) !== null;
+  const total = scoreTotal(value);
+  function insertOperator(operator: string) {
+    const el = field.current;
+    if (!el) return;
+    el.focus();
+    el.setRangeText(operator, el.selectionStart ?? value.length, el.selectionEnd ?? value.length, "end");
+    setValue(el.value);
+  }
   return (
     <form
       className={card}
       onSubmit={(e) => {
         e.preventDefault();
-        if (valid) act({ type: "score", value });
+        if (total !== null && !busy) act({ type: "score", value: total });
       }}
     >
       <label className="flex items-center gap-3 font-semibold" htmlFor="score">
@@ -279,32 +274,45 @@ function ScoreInput({ room, user, busy, act }: Controls) {
         {me.displayName} の得点
       </label>
       <div className="mt-3 flex gap-2">
-        <button
-          type="button"
-          className={secondary}
-          aria-label="正負を切り替える"
-          onClick={() => setValue(value.startsWith("-") ? value.slice(1) : `-${value}`)}
-        >
-          ±
-        </button>
         <input
+          ref={field}
+          aria-describedby="score-help"
           className={input}
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0"
+          placeholder="例：10+5-2"
           id="score"
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        <button type="submit" className={`${primary} shrink-0`} disabled={!valid || busy}>
+        <button type="submit" className={`${primary} shrink-0`} disabled={total === null || busy}>
           {room.live ? "保存" : "確定"}
         </button>
       </div>
-      <p className="mt-2 text-xs text-slate-500">
-        {value && !valid
-          ? "整数12桁、小数2桁以内で入力してください"
+      <div className="mt-2 flex items-center gap-2">
+        {["+", "-"].map((op) => (
+          <button
+            type="button"
+            className={`${secondary} min-w-12`}
+            key={op}
+            aria-label={op === "+" ? "足し算" : "引き算"}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => insertOperator(op)}
+          >
+            {op === "+" ? "＋" : "−"}
+          </button>
+        ))}
+        <output htmlFor="score" className="ml-auto text-right font-semibold text-indigo-700 wrap-anywhere">
+          {total !== null && `合計 ${total} 点`}
+        </output>
+      </div>
+      <p id="score-help" className="mt-2 text-xs leading-5 text-slate-500">
+        {value && total === null
+          ? /[+＋−－-]\s*$/.test(value)
+            ? "続けて数字を入力してください"
+            : "数字と＋・−で入力してください。整数12桁、小数2桁までです。"
           : room.live
-            ? "保存すると全員に表示されます"
+            ? "保存すると合計点が全員に表示されます"
             : "発表まで自分だけに見えます"}
       </p>
     </form>
