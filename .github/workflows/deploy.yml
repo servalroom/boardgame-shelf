@@ -49,13 +49,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
 
       - name: Deploy to Cloudflare Workers
-        shell: bash
-        run: |
-          : "${DISCORD_ALLOWED_GUILD_ID:?missing guild ID}" "${DISCORD_ADMIN_IDS:?missing admin IDs}"
-          jq -n '{DISCORD_ALLOWED_GUILD_ID: env.DISCORD_ALLOWED_GUILD_ID, DISCORD_ADMIN_IDS: env.DISCORD_ADMIN_IDS}' |
-            ./node_modules/.bin/wrangler deploy --secrets-file /dev/stdin
+        run: ./node_modules/.bin/wrangler deploy
         env:
-          DISCORD_ALLOWED_GUILD_ID: ${{ secrets.DISCORD_ALLOWED_GUILD_ID }}
-          DISCORD_ADMIN_IDS: ${{ secrets.DISCORD_ADMIN_IDS }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}

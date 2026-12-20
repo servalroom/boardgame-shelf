@@ -7,8 +7,8 @@ Git 管理する `wrangler.jsonc` には D1・R2 のバインディング、Disc
 | 設定 | 保存先 | 用途 |
 | --- | --- | --- |
 | `CF_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN` | GitHub Actions Secrets | Wrangler の CI 認証と対象アカウントの指定 |
-| `DISCORD_ALLOWED_GUILD_ID` | GitHub Actions Secrets → Workers Secrets | ログインとコマンドを許可するサーバー |
-| `DISCORD_ADMIN_IDS` | GitHub Actions Secrets → Workers Secrets | 初回ログイン時の管理者判定。複数の場合はカンマ区切り |
+| `DISCORD_ALLOWED_GUILD_ID` | Workers Secrets | ログインとコマンドを許可するサーバー |
+| `DISCORD_ADMIN_IDS` | Workers Secrets | 初回ログイン時の管理者判定。複数の場合はカンマ区切り |
 | `DISCORD_CLIENT_SECRET` | Workers Secrets | Discord OAuth2。更新時は `wrangler secret put DISCORD_CLIENT_SECRET` を使う |
 
 ローカルでは Discord 用の3項目を Git 管理外の `.dev.vars` に設定する。テストだけなら設定不要。コマンド登録スクリプト用の `DISCORD_GUILD_ID` には、Worker の `DISCORD_ALLOWED_GUILD_ID` と同じ値を指定する。
@@ -39,7 +39,9 @@ GitHub Actionsは`ci.yml`と`deploy.yml`の2ワークフローに分かれる。
 
 1. `npm run build`でクライアントをビルド
 2. `wrangler d1 migrations apply boardgame-shelf --remote`でD1マイグレーションを適用
-3. `wrangler deploy --secrets-file /dev/stdin` で2つの Discord ID を JSON で渡し、コードと同時に反映する。既存の `DISCORD_CLIENT_SECRET` は引き継ぐ。
+3. `wrangler deploy` でコードを反映する。Discord 用の3項目は Workers Secrets から引き継ぐ。
+
+`wrangler.jsonc` の `secrets.required` にある3項目が Worker に登録済みであることが前提。移行時は初回デプロイ後に `wrangler secret list` で登録名を確認し、Discord ログインと `/shelf` の動作を確認してから、GitHub 側の旧設定を削除する。以降は値の変更時だけ Workers Secrets を更新する。`wrangler secret put` は本番に即時反映される。
 
 マイグレーション適用を`wrangler deploy`より必ず先に実行する。新しい列を前提にしたコードが先にデプロイされると、マイグレーション未適用の本番D1に対してエラーになるため。
 
