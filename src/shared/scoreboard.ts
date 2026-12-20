@@ -21,18 +21,24 @@ export type Summary = Pick<
   count: number;
   myPoints: number | null;
 };
-export type RoomSummary = Summary & { recent: Pick<Match, "title" | "matchId" | "gameRound" | "round">[] };
+export type RoomSummary = Summary &
+  Pick<Match, "gameId"> & {
+    players: Omit<Player, "points">[];
+    version: number;
+    recent: Pick<Match, "title" | "matchId" | "gameRound" | "round">[];
+  };
 export type Action =
   | { type: "join" | "leave" | "edit" | "publish" | "rematch" | "delete" }
   | ({ type: "changeGame" } & GameSettings)
+  | { type: "rename"; roomName: string }
   | { type: "remove"; id: string }
   | { type: "score"; value: string };
 
-export function canManage(room: Match, user: User) {
+export function canManage(room: Pick<Match, "owner">, user: User) {
   return user.role === "admin" || room.owner.id === user.id;
 }
 
-export function canAdvance(room: Match, user: User) {
+export function canAdvance(room: Match | RoomSummary, user: User) {
   return canManage(room, user) || room.players.some((p) => p.id === user.id);
 }
 

@@ -4,6 +4,7 @@ import type { Action, Room, RoomSummary, Summary } from "../../shared/scoreboard
 import { otherScores, parsePoints, winners } from "../../shared/scoreboard";
 import type { Bindings } from "../env";
 import { authedFetch, createUser, ORIGIN } from "../test-helpers";
+import { friends } from "./table-names";
 
 const api = "/api/score";
 const path = `${api}/rooms`;
@@ -262,4 +263,55 @@ it("orders scores by the win rule and keeps tied players in join order", async (
   expect(ids()).toEqual(["1", "3", "0", "4"]);
   room.low = true;
   expect(ids()).toEqual(["0", "1", "3", "2"]);
+});
+
+it("assigns unique Friends names concurrently, numbers overflow and reuses expired names", async () => {
+  const list = async () => (await authedFetch(path, owner)).json<RoomSummary[]>();
+  const initial = await list();
+  const used = initial.filter((row) => friends.some((friend) => row.roomName === `${friend}卓`)).length;
+  const tables = await Promise.all(
+    Array.from({ length: friends.length - used + 1 }, () => post(path, owner, { title: "ゲーム" })),
+  );
+  expect(tables.every((r) => r.status === 201)).toBe(true);
+  const rows = await list();
+  const names = new Set(rows.map((row) => row.roomName));
+  expect(names.size).toBe(initial.length + tables.length);
+  for (const friend of friends) expect(names.has(`${friend}卓`)).toBe(true);
+  expect(rows.filter((row) => row.roomName?.endsWith("卓 2"))).toHaveLength(1);
+  const name = `${friends[0]}卓`;
+  await db
+    .prepare("UPDATE score_rooms SET expires_at=unixepoch() WHERE json_extract(state,'$.roomName')=?")
+    .bind(name)
+    .run();
+  expect((await (await setup()).read()).roomName).toBe(name);
+});
+
+it("lets only the owner rename an active table and freezes the name for each result", async () => {
+  const { act, read } = await setup({ roomName: "窓際" });
+  await setup({ roomName: "奥" });
+  const rename = { type: "rename", roomName: "入口" } as const;
+  await act(admin, rename, undefined, 403);
+  await act(member, rename, undefined, 403);
+  await act(owner, { ...rename, roomName: " " }, undefined, 400);
+  await act(owner, { ...rename, roomName: " 奥 " }, undefined, 409);
+  const before = await read();
+  await act(owner, { type: "join" });
+  await act(owner, rename, before, 409);
+  await act(owner, { type: "score", value: "5" });
+  const list = await (await authedFetch(path, member)).json<RoomSummary[]>();
+  const table = list.find((t) => t.roomId === before.roomId);
+  expect(table?.players[0]).toMatchObject({ ready: true, id: "owner" });
+  expect(table?.players[0]).not.toHaveProperty("points");
+  const done = await act(owner, { type: "publish" });
+  const changed = await act(owner, rename);
+  expect(changed.roomName).toBe("入口");
+  await act(owner, { type: "rematch" });
+  await act(owner, { type: "score", value: "1" });
+  const next = await act(owner, { type: "publish" });
+  await act(owner, { type: "delete" }, next, 204);
+  for (const result of [done, next]) {
+    expect(await (await authedFetch(`${api}/results/${result.matchId}`, member)).json()).toMatchObject({
+      roomName: result.roomName,
+    });
+  }
 });

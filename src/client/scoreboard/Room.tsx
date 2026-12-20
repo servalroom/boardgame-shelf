@@ -30,10 +30,44 @@ function Avatar({ person }: { person: Profile }) {
   );
 }
 
-function Heading({ match }: { match: Match }) {
+function Rename({ room, act, busy }: Pick<Controls, "room" | "act" | "busy">) {
+  const [editing, setEditing] = useState(false);
+  if (!editing)
+    return (
+      <button type="button" className="ml-3 text-sm font-medium text-indigo-700 py-2" onClick={() => setEditing(true)}>
+        卓名を変更
+      </button>
+    );
+  return (
+    <form
+      className="my-2 space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const roomName = String(new FormData(e.currentTarget).get("name")).trim();
+        if (roomName === room.roomName) setEditing(false);
+        else act({ type: "rename", roomName });
+      }}
+    >
+      <input className={input} aria-label="卓名" name="name" required maxLength={100} defaultValue={roomLabel(room)} />
+      <p className="text-xs text-slate-600">発表済みの結果には当時の卓名が残ります。</p>
+      <div className="flex gap-2">
+        <button className={primary} type="submit" disabled={busy}>
+          保存
+        </button>
+        <button className={secondary} type="button" onClick={() => setEditing(false)}>
+          キャンセル
+        </button>
+      </div>
+    </form>
+  );
+}
+function Heading({ match, edit }: { match: Match; edit?: React.ReactNode }) {
   return (
     <div>
-      <p className="text-sm text-slate-600 wrap-anywhere">{roomLabel(match)}</p>
+      <div className="text-sm text-slate-600 wrap-anywhere">
+        {roomLabel(match)}
+        {edit}
+      </div>
       <p className="text-sm font-semibold text-indigo-700">
         第{match.gameRound ?? match.round}戦　·　{match.low ? "低い" : "高い"}方が勝ち　·　
         {match.live ? "常時公開" : "最後に公開"}
@@ -130,7 +164,7 @@ export function ResultPage() {
         ) : state?.from === "home" ? (
           <Link to="/score">← スコアボードに戻る</Link>
         ) : state?.from === "room" && data ? (
-          <Link to={`/score/rooms/${data.roomId}`}>← ルームに戻る</Link>
+          <Link to={`/score/rooms/${data.roomId}`}>← 卓に戻る</Link>
         ) : (
           <Link to="/score/results">全員の対戦履歴を見る</Link>
         )
@@ -143,7 +177,7 @@ export function ResultPage() {
           <Results match={data} />
           {!sameRoom && (
             <Link className={secondary} to={`/score/results?room=${data.roomId}`}>
-              このルームの履歴を見る
+              この卓の履歴を見る
             </Link>
           )}
         </>
@@ -159,7 +193,7 @@ function Invite() {
   const url = location.origin + location.pathname;
   return (
     <section className={`${card} text-center`}>
-      <h2 className="font-semibold">ルームに招待</h2>
+      <h2 className="font-semibold">卓に招待</h2>
       <QRCodeSVG value={url} size={144} className="mx-auto my-5" />
       <input className={input} readOnly aria-label="招待リンク" onFocus={(e) => e.target.select()} value={url} />
       <div className="mt-3 flex flex-wrap justify-center gap-2">
@@ -169,7 +203,7 @@ function Invite() {
           onClick={async () => {
             setHint("");
             try {
-              if (navigator.share) await navigator.share({ title: "ルームに招待", url });
+              if (navigator.share) await navigator.share({ title: "卓に招待", url });
               else {
                 await navigator.clipboard.writeText(url);
                 setHint("共有用のリンクをコピーしました");
@@ -411,7 +445,7 @@ function RoomView({ id }: { id: string }) {
   if (gone)
     return (
       <Frame>
-        <p>ルームが削除されたか、有効期限が切れました。</p>
+        <p>卓が削除されたか、有効期限が切れました。</p>
         <Link className={secondary} to={`/score/results?room=${id}`}>
           過去の結果を見る
         </Link>
@@ -426,7 +460,10 @@ function RoomView({ id }: { id: string }) {
   const manage = canManage(room, user);
   return (
     <Frame>
-      <Heading match={room} />
+      <Heading
+        match={room}
+        edit={room.owner.id === user.id && <Rename key={room.roomName} room={room} act={act} busy={busy} />}
+      />
       {error && (
         <p role="alert" className="rounded-xl bg-rose-50 p-4 text-rose-800">
           {error}
@@ -468,7 +505,7 @@ function RoomView({ id }: { id: string }) {
         className="block text-sm font-medium text-indigo-700"
         to={`/score/results?room=${room.roomId}`}
       >
-        このルームの履歴 →
+        この卓の履歴 →
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
         <span>有効期限 {dateLabel(room.expiresAt)}</span>
@@ -478,11 +515,11 @@ function RoomView({ id }: { id: string }) {
             disabled={busy}
             className="py-3 text-rose-700"
             onClick={() => {
-              if (confirm("ルームを終了しますか？ 未発表の得点は消えます。発表済みの履歴は残ります。"))
+              if (confirm("卓を閉じますか？ 未発表の得点は消えます。発表済みの履歴は残ります。"))
                 act({ type: "delete" });
             }}
           >
-            ルームを終了
+            卓を閉じる
           </button>
         )}
       </div>

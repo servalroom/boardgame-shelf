@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import {
   canAdvance,
   canManage,
-  defaultRoomName,
   type Match,
   type Profile,
   parsePoints,
@@ -13,6 +12,8 @@ import type { User } from "../../shared/types";
 import { requireAuth, requireSameOrigin, type Variables } from "../auth/middleware";
 import { getGameById } from "../db";
 import type { Bindings } from "../env";
+
+import { insertTable } from "./table-names";
 
 export const scoreboard = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 scoreboard.use(
@@ -40,8 +41,8 @@ async function readRoom(db: D1Database, id: string) {
     .first<{ state: string; version: number; expires_at: number }>();
   return row ? { ...(JSON.parse(row.state) as Match), version: row.version, expiresAt: row.expires_at } : null;
 }
-const gone = { error: "ルームが削除されたか、有効期限が切れました" };
-const stale = { error: "ルームが更新されました。内容を確認してもう一度操作してください" };
+const gone = { error: "卓が削除されたか、有効期限が切れました" };
+const stale = { error: "卓が更新されました。内容を確認してもう一度操作してください" };
 const forbidden = { error: "オーナーまたは管理者のみ操作できます" };
 const summary = `json_extract(state,'$.roomId') AS roomId,json_extract(state,'$.matchId') AS matchId,
  json_extract(state,'$.roomName') AS roomName,json_extract(state,'$.gameRound') AS gameRound,
@@ -56,7 +57,8 @@ function toSummary(row: SummaryRow): Summary {
 
 scoreboard.get("/rooms", async (c) => {
   const { results } = await c.env.DB.prepare(
-    `SELECT ${summary},
+    `SELECT ${summary},version,json_extract(state,'$.gameId') AS gameId,
+      (SELECT json_group_array(json_remove(value,'$.points')) FROM json_each(state,'$.players')) AS players,
       (SELECT json_group_array(json_object('matchId',id,'title',json_extract(state,'$.title'),
           'round',round,'gameRound',json_extract(state,'$.gameRound')))
        FROM (SELECT id,state,round FROM score_matches
@@ -65,8 +67,14 @@ scoreboard.get("/rooms", async (c) => {
      FROM score_rooms WHERE expires_at>unixepoch() ORDER BY expires_at DESC`,
   )
     .bind(c.get("user").id)
-    .all<SummaryRow & { recent: string }>();
-  return c.json(results.map(({ recent, ...row }) => ({ ...toSummary(row), recent: JSON.parse(recent) })));
+    .all<SummaryRow & { recent: string; players: string; version: number; gameId: string | null }>();
+  return c.json(
+    results.map(({ recent, players, ...row }) => ({
+      ...toSummary(row),
+      players: JSON.parse(players),
+      recent: JSON.parse(recent),
+    })),
+  );
 });
 scoreboard.get("/results", async (c) => {
   const { game, room, q = "", page = "0" } = c.req.query();
@@ -115,12 +123,18 @@ async function gameSettings(db: D1Database, body: Record<string, unknown>) {
   return { title, gameId: null, low, live };
 }
 
+const invalidName = { error: "卓名は1〜100文字で入力してください" };
+const taken = { error: "この卓名は使用中です。別の名前を選んでください" };
+function tableName(value: unknown) {
+  const name = typeof value === "string" ? value.trim() : "";
+  return name.length <= 100 ? name : "";
+}
+
 scoreboard.post("/rooms", async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!isObject(body)) return c.json({ error: "入力が不正です" }, 400);
-  const roomName =
-    body.roomName === undefined ? defaultRoomName() : typeof body.roomName === "string" ? body.roomName.trim() : "";
-  if (!roomName || roomName.length > 100) return c.json({ error: "ルーム名は1〜100文字で入力してください" }, 400);
+  const roomName = body.roomName === undefined ? undefined : tableName(body.roomName);
+  if (roomName === "") return c.json(invalidName, 400);
   const settings = await gameSettings(c.env.DB, body);
   if ("error" in settings) return c.json(settings, 400);
   const match: Match = {
@@ -134,9 +148,7 @@ scoreboard.post("/rooms", async (c) => {
     players: [],
     endedAt: null,
   };
-  await c.env.DB.prepare("INSERT INTO score_rooms(id,version,expires_at,state) VALUES (?,1,unixepoch()+86400,?)")
-    .bind(match.roomId, JSON.stringify(match))
-    .run();
+  if (!(await insertTable(c.env.DB, match))) return c.json(taken, 409);
   return c.json({ roomId: match.roomId }, 201);
 });
 scoreboard.get("/rooms/:id", async (c) => {
@@ -169,11 +181,18 @@ scoreboard.post("/rooms/:id", async (c) => {
     const advance = ["publish", "rematch", "changeGame"].includes(body.type);
     if (management && !canManage(room, user)) return c.json(forbidden, 403);
     if (advance && !canAdvance(room, user)) return c.json({ error: "参加者、オーナー、管理者のみ操作できます" }, 403);
-    if ((management || advance) && body.version !== version) return c.json(stale, 409);
+    const rename = body.type === "rename";
+    if (rename && room.owner.id !== user.id) return c.json({ error: "オーナーのみ卓名を変更できます" }, 403);
+    if ((management || advance || rename) && body.version !== version) return c.json(stale, 409);
     if (body.matchId !== match.matchId) return c.json(stale, 409);
     const player = match.players.find((p) => p.id === user.id);
-    if (match.endedAt && !["rematch", "changeGame", "delete"].includes(body.type)) return c.json(stale, 409);
+    if (match.endedAt && !["rematch", "changeGame", "delete", "rename"].includes(body.type)) return c.json(stale, 409);
     switch (body.type) {
+      case "rename":
+        match.roomName = tableName(body.roomName);
+        if (!match.roomName) return c.json(invalidName, 400);
+        if (match.roomName === room.roomName) return c.json(view(room, user));
+        break;
       case "join":
         if (!player) match.players.push({ ...profile(user), points: null, ready: false });
         else return c.json(view(room, user));
@@ -231,14 +250,22 @@ scoreboard.post("/rooms/:id", async (c) => {
         return c.json({ error: "操作が不正です" }, 400);
     }
     const constraint = "WHERE id=? AND version=? AND expires_at>unixepoch()";
+    const available = rename
+      ? " AND NOT EXISTS (SELECT 1 FROM score_rooms WHERE id<>? AND expires_at>unixepoch() AND json_extract(state,'$.roomName')=?)"
+      : "";
     const deleting = body.type === "delete";
     const result = await (deleting
       ? db.prepare(`DELETE FROM score_rooms ${constraint}`).bind(id, version)
       : db
-          .prepare(`UPDATE score_rooms SET version=version+1,expires_at=unixepoch()+86400,state=? ${constraint}`)
-          .bind(JSON.stringify(match), id, version)
+          .prepare(
+            `UPDATE score_rooms SET version=version+1,expires_at=unixepoch()+86400,state=? ${constraint}${available}`,
+          )
+          .bind(JSON.stringify(match), id, version, ...(rename ? [id, match.roomName] : []))
     ).run();
-    if (!result.meta.changes) continue;
+    if (!result.meta.changes) {
+      if (rename && (await readRoom(db, id))?.version === version) return c.json(taken, 409);
+      continue;
+    }
     c.executionCtx.waitUntil(events(c.env, id).fetch("https://events/", { method: "POST" }));
     if (deleting) return c.body(null, 204);
     return c.json(view({ ...match, version: version + 1, expiresAt: Math.floor(Date.now() / 1000) + 86400 }, user));

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { canEditGame } from "../../shared/authz";
 import type { GameDetail, Tag } from "../../shared/types";
@@ -7,6 +7,7 @@ import { useAuth } from "../auth-context";
 import { bgaUrl } from "../bga";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { playersLabel, playTimeLabel } from "../game-format";
+import { TableChoices } from "../scoreboard/Home";
 
 export function GameDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -15,6 +16,8 @@ export function GameDetailPage() {
   const [game, setGame] = useState<GameDetail | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [choosing, setChoosing] = useState(false);
   const [tagInput, setTagInput] = useState("");
   const [tagError, setTagError] = useState<string | null>(null);
   const [availableTags, setAvailableTags] = useState<Tag[]>([]);
@@ -123,12 +126,31 @@ export function GameDetailPage() {
 
       <h1 className="mt-2 text-2xl font-bold text-gray-900">{game.title}</h1>
       <div className="my-3 flex flex-wrap gap-3 text-sm font-medium text-indigo-700">
-        <Link
-          className="rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-indigo-700"
-          to={`/score/new?game=${game.id}`}
-        >
-          このゲームでルームを作る
-        </Link>
+        {game.status === "available" && (
+          <>
+            <button
+              type="button"
+              className="rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-indigo-700"
+              onClick={() => {
+                setChoosing(true);
+                dialog.current?.showModal();
+              }}
+            >
+              このゲームで遊ぶ
+            </button>
+            <dialog
+              ref={dialog}
+              aria-label="遊ぶ卓を選ぶ"
+              onClose={() => setChoosing(false)}
+              className="fixed inset-x-0 bottom-0 top-auto mx-auto w-full max-w-md rounded-t-2xl bg-white p-5 text-slate-900 backdrop:bg-slate-950/50 sm:inset-y-0 sm:my-auto sm:rounded-2xl"
+            >
+              {choosing && <TableChoices game={game} />}
+              <button className="mt-3 w-full py-3 text-slate-600" type="button" onClick={() => dialog.current?.close()}>
+                キャンセル
+              </button>
+            </dialog>
+          </>
+        )}
         <Link state={{ from: "game" }} className="py-3" to={`/score/results?game=${game.id}`}>
           このゲームの対戦履歴 →
         </Link>
