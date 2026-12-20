@@ -126,7 +126,7 @@ export function GameDetailPage() {
         <Link className="rounded-lg bg-indigo-50 p-3" to={`/score/new?game=${game.id}`}>
           スコアボードを作成
         </Link>
-        <Link className="py-3" to={`/score/results?game=${game.id}`}>
+        <Link state={{ from: "game" }} className="py-3" to={`/score/results?game=${game.id}`}>
           このゲームの対戦履歴 →
         </Link>
       </div>

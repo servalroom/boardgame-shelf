@@ -2,30 +2,44 @@ import type { User } from "./types";
 
 export type Profile = Pick<User, "id" | "displayName" | "avatarUrl">;
 export type Player = Profile & { ready: boolean; points: number | null };
-export type Match = {
+export type GameSettings = { title: string; gameId: string | null; low: boolean; live: boolean };
+export type Match = GameSettings & {
+  roomName?: string;
+  gameRound?: number;
   roomId: string;
   matchId: string;
   round: number;
-  title: string;
-  gameId: string | null;
   owner: Profile;
-  low: boolean;
-  live: boolean;
   players: Player[];
   endedAt: number | null;
 };
 export type Room = Match & { version: number; expiresAt: number };
-export type Summary = Pick<Match, "roomId" | "matchId" | "round" | "title" | "owner" | "endedAt"> & {
+export type Summary = Pick<
+  Match,
+  "roomName" | "gameRound" | "roomId" | "matchId" | "round" | "title" | "owner" | "endedAt"
+> & {
   count: number;
   myPoints: number | null;
 };
 export type Action =
   | { type: "join" | "leave" | "edit" | "publish" | "rematch" | "delete" }
+  | ({ type: "changeGame" } & GameSettings)
   | { type: "remove"; id: string }
   | { type: "score"; value: string };
 
 export function canManage(room: Match, user: User) {
   return user.role === "admin" || room.owner.id === user.id;
+}
+
+export function canAdvance(room: Match, user: User) {
+  return canManage(room, user) || room.players.some((p) => p.id === user.id);
+}
+
+export function defaultRoomName(date = new Date()) {
+  return (
+    new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" }).format(date) +
+    " ボドゲ会"
+  );
 }
 
 // 小数を浮動小数点の乗算で丸めず、100倍した整数で保存する。

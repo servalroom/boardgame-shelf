@@ -1,5 +1,14 @@
 import { Hono } from "hono";
-import { canManage, type Match, type Profile, parsePoints, type Room, type Summary } from "../../shared/scoreboard";
+import {
+  canAdvance,
+  canManage,
+  defaultRoomName,
+  type Match,
+  type Profile,
+  parsePoints,
+  type Room,
+  type Summary,
+} from "../../shared/scoreboard";
 import type { User } from "../../shared/types";
 import { requireAuth, requireSameOrigin, type Variables } from "../auth/middleware";
 import { getGameById } from "../db";
@@ -35,6 +44,7 @@ const gone = { error: "ルームが削除されたか、有効期限が切れま
 const stale = { error: "ルームが更新されました。内容を確認してもう一度操作してください" };
 const forbidden = { error: "オーナーまたは管理者のみ操作できます" };
 const summary = `json_extract(state,'$.roomId') AS roomId,json_extract(state,'$.matchId') AS matchId,
+ json_extract(state,'$.roomName') AS roomName,json_extract(state,'$.gameRound') AS gameRound,
  json_extract(state,'$.round') AS round,json_extract(state,'$.title') AS title,
  json_extract(state,'$.owner') AS owner,json_extract(state,'$.endedAt') AS endedAt,
  json_array_length(state,'$.players') AS count,
@@ -86,26 +96,35 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+async function gameSettings(db: D1Database, body: Record<string, unknown>) {
+  const { gameId = null, low = false, live = false } = body;
+  if (typeof low !== "boolean" || typeof live !== "boolean") return { error: "勝利条件と公開方式を確認してください" };
+  if (gameId !== null) {
+    const game = typeof gameId === "string" ? await getGameById(db, gameId) : null;
+    if (game?.status !== "available") return { error: "棚に対象のゲームが見つかりません" };
+    return { title: game.title, gameId: game.id, low, live };
+  }
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  if (!title || title.length > 100) return { error: "ゲーム名は1〜100文字で入力してください" };
+  return { title, gameId: null, low, live };
+}
+
 scoreboard.post("/rooms", async (c) => {
   const body = await c.req.json().catch(() => null);
   if (!isObject(body)) return c.json({ error: "入力が不正です" }, 400);
-  const title = typeof body.title === "string" ? body.title.trim() : "";
-  const low = body.low ?? false;
-  const live = body.live ?? false;
-  if (!title || title.length > 100 || typeof low !== "boolean" || typeof live !== "boolean")
-    return c.json({ error: "タイトルは1〜100文字で、設定を確認してください" }, 400);
-  const gameId = body.gameId ?? null;
-  if (gameId !== null && (typeof gameId !== "string" || !(await getGameById(c.env.DB, gameId))))
-    return c.json({ error: "ゲームが見つかりません" }, 400);
+  const roomName =
+    body.roomName === undefined ? defaultRoomName() : typeof body.roomName === "string" ? body.roomName.trim() : "";
+  if (!roomName || roomName.length > 100) return c.json({ error: "ゲーム会名は1〜100文字で入力してください" }, 400);
+  const settings = await gameSettings(c.env.DB, body);
+  if ("error" in settings) return c.json(settings, 400);
   const match: Match = {
+    ...settings,
+    roomName,
+    gameRound: 1,
     roomId: crypto.randomUUID(),
     matchId: crypto.randomUUID(),
     round: 1,
-    title,
-    gameId,
     owner: profile(c.get("user")),
-    low,
-    live,
     players: [],
     endedAt: null,
   };
@@ -140,16 +159,14 @@ scoreboard.post("/rooms/:id", async (c) => {
     const room = await readRoom(db, id);
     if (!room) return c.json(gone, 404);
     const { version, expiresAt: _, ...match } = room;
-    const manage = canManage(room, user);
-    if (["delete", "publish", "rematch", "remove"].includes(body.type)) {
-      if (!manage) return c.json(forbidden, 403);
-      if ((body.type === "remove" || body.type === "rematch") && room.owner.id !== user.id)
-        return c.json({ error: "オーナーのみ操作できます" }, 403);
-      if (body.version !== version) return c.json(stale, 409);
-    }
+    const management = ["delete", "remove"].includes(body.type);
+    const advance = ["publish", "rematch", "changeGame"].includes(body.type);
+    if (management && !canManage(room, user)) return c.json(forbidden, 403);
+    if (advance && !canAdvance(room, user)) return c.json({ error: "参加者、オーナー、管理者のみ操作できます" }, 403);
+    if ((management || advance) && body.version !== version) return c.json(stale, 409);
     if (body.matchId !== match.matchId) return c.json(stale, 409);
     const player = match.players.find((p) => p.id === user.id);
-    if (match.endedAt && body.type !== "rematch" && body.type !== "delete") return c.json(stale, 409);
+    if (match.endedAt && !["rematch", "changeGame", "delete"].includes(body.type)) return c.json(stale, 409);
     switch (body.type) {
       case "join":
         if (!player) match.players.push({ ...profile(user), points: null, ready: false });
@@ -182,8 +199,21 @@ scoreboard.post("/rooms/:id", async (c) => {
           return c.json({ error: "全員の入力を待っています" }, 409);
         match.endedAt = Math.floor(Date.now() / 1000);
         break;
+      case "changeGame":
       case "rematch":
         if (!match.endedAt) return c.json(stale, 409);
+        if (body.type === "changeGame") {
+          const settings = await gameSettings(db, body);
+          if ("error" in settings) return c.json(settings, 400);
+          Object.assign(match, settings);
+          const played = settings.gameId
+            ? await db
+                .prepare("SELECT COUNT(*) AS n FROM score_matches WHERE room_id=? AND game_id=?")
+                .bind(id, settings.gameId)
+                .first<number>("n")
+            : 0;
+          match.gameRound = (played ?? 0) + 1;
+        } else match.gameRound = (match.gameRound ?? match.round) + 1;
         match.round++;
         match.matchId = crypto.randomUUID();
         match.endedAt = null;

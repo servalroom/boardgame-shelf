@@ -48,19 +48,19 @@ it("hides scores, checks the owner and revision, preserves history for all membe
   await act(member, { type: "edit" });
   await act(owner, { type: "publish" }, ready, 409);
   await act(member, { type: "score", value: "-5.25" });
-  await act(member, { type: "publish" }, undefined, 403);
+  const spectator = (await createUser("spectator")).cookie;
+  await act(spectator, { type: "publish" }, undefined, 403);
   await act(member, { type: "delete" }, undefined, 403);
   const done = await act(admin, { type: "publish" });
   expect(winners(done).map((p) => p.id)).toEqual(["member"]);
   await act(owner, { type: "publish" }, done, 409);
-  await act(admin, { type: "rematch" }, done, 403);
+  await act(spectator, { type: "rematch" }, done, 403);
   const next = await act(owner, { type: "rematch" });
   expect(next.round).toBe(2);
   expect(next.players.every((p) => !p.ready && p.points === null)).toBe(true);
   await act(member, { type: "score", value: "1" }, done, 409);
   await act(admin, { type: "delete" }, next, 204);
   expect((await authedFetch(url, owner)).status).toBe(404);
-  const spectator = (await createUser("spectator")).cookie;
   const history = await (
     await authedFetch(`${api}/results?room=${done.roomId}&q=${encodeURIComponent("対戦")}`, spectator)
   ).json<{
@@ -107,13 +107,15 @@ it("keeps exact hundredths", () => {
   expect(parsePoints("1e5")).toBeNull();
 });
 
-it("keeps spectators out of the count and allows only the creator to remove a pending player", async () => {
+it("keeps spectators out of the count and allows the creator and admin to remove a pending player", async () => {
   const { act, read, owner, admin, member } = await setup();
   await act(owner, { type: "publish" }, undefined, 409);
   await act(member, { type: "join" });
   await act(member, { type: "join" });
   expect((await read(admin)).players).toHaveLength(1);
-  await act(admin, { type: "remove", id: "member" }, undefined, 403);
+  await act(member, { type: "remove", id: "member" }, undefined, 403);
+  await act(admin, { type: "remove", id: "member" });
+  await act(member, { type: "join" });
   await act(owner, { type: "remove", id: "member" });
   expect((await read()).players).toEqual([]);
   await act(owner, { type: "join" });
@@ -151,4 +153,93 @@ it("rejects cross-origin sockets and unauthenticated history readers", async () 
   ).toBe(403);
   expect((await SELF.fetch(`${ORIGIN}${api}/results`)).status).toBe(401);
   expect((await SELF.fetch(`${ORIGIN}${api}/results/not-a-match`)).status).toBe(401);
+});
+
+it("keeps the table and counts each shelf game separately across participant-led rounds", async () => {
+  const spectator = (await createUser("observer")).cookie;
+  const game = await (await post("/api/games", owner, { title: "カタン", minPlayers: 3 })).json<{ id: string }>();
+  const { act, read, url } = await setup({ roomName: "  日曜会 ", gameId: game.id, low: true });
+  const change = { type: "changeGame", title: "カタン", gameId: null, low: false, live: true } as const;
+  const start = await act(member, { type: "join" });
+  expect(start).toMatchObject({ roomName: "日曜会", title: "カタン", gameRound: 1 });
+  await act(member, change, start, 409);
+  async function finish() {
+    await act(member, { type: "score", value: "0" });
+    return act(member, { type: "publish" });
+  }
+  const a = await finish();
+  await act(spectator, change, a, 403);
+  await act(member, { ...change, gameId: "invalid" }, a, 400);
+  await act(member, { ...change, title: " " }, a, 400);
+  const second = await act(member, { type: "rematch" });
+  expect(second).toMatchObject({ gameRound: 2, round: 2, low: true, live: false, gameId: game.id });
+  const b = await finish();
+  const manual = await act(member, change, b);
+  expect(manual).toMatchObject({
+    roomId: a.roomId,
+    gameRound: 1,
+    round: 3,
+    owner: a.owner,
+    roomName: a.roomName,
+    live: true,
+    low: false,
+    gameId: null,
+    players: [{ id: "member", ready: false, points: null }],
+  });
+  await act(admin, { type: "rematch" }, b, 409);
+  const c = await finish();
+  const responses = await Promise.all(
+    [admin, member].map((cookie) =>
+      post(url, cookie, { ...change, gameId: game.id, version: c.version, matchId: c.matchId }),
+    ),
+  );
+  expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect(await read()).toMatchObject({ gameRound: 3, round: 4, gameId: game.id });
+  const history = await (await authedFetch(`${api}/results?game=${game.id}&room=${a.roomId}`, spectator)).json<{
+    items: Summary[];
+  }>();
+  expect(history.items.map((item) => item.matchId)).toEqual([b.matchId, a.matchId]);
+  expect(history.items[0]).toMatchObject({ gameRound: 2, roomName: "日曜会" });
+  expect(await (await authedFetch(`${api}/results/${a.matchId}`, member)).json()).toMatchObject({
+    title: "カタン",
+    round: 1,
+    low: true,
+  });
+});
+
+it("paginates matching history and preserves legacy results", async () => {
+  const { read } = await setup();
+  const { roomName: _, gameRound: __, ...legacy } = await read();
+  const rows = Array.from({ length: 21 }, (_, i) =>
+    db
+      .prepare("INSERT INTO score_matches(id,room_id,round,ended_at,state) VALUES (?,?,?,?,?)")
+      .bind(
+        String(i),
+        legacy.roomId,
+        i + 1,
+        i + 1,
+        JSON.stringify({ ...legacy, matchId: String(i), round: i + 1, endedAt: i + 1, title: "Trial" }),
+      ),
+  );
+  await db.batch(rows);
+  const page = async (n: number) =>
+    (await authedFetch(`${api}/results?room=${legacy.roomId}&q=trial&page=${n}`, member)).json<{
+      items: Summary[];
+      more: boolean;
+    }>();
+  expect((await page(0)).items).toHaveLength(20);
+  expect(await page(0)).toMatchObject({ more: true });
+  expect(await page(1)).toMatchObject({ items: [{ round: 1, title: "Trial" }], more: false });
+});
+
+it("validates room names and game rules", async () => {
+  for (const options of [
+    { roomName: " " },
+    { roomName: "あ".repeat(101) },
+    { live: "false" },
+    { low: 1 },
+    { gameId: 1 },
+  ]) {
+    expect((await post(path, owner, { title: "test", ...options })).status).toBe(400);
+  }
 });

@@ -1,8 +1,9 @@
 import { QRCodeSVG } from "qrcode.react";
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import {
   type Action,
+  canAdvance,
   canManage,
   type Match,
   type Profile,
@@ -12,7 +13,7 @@ import {
 } from "../../shared/scoreboard";
 import type { User } from "../../shared/types";
 import { useAuth } from "../auth-context";
-import { api, card, dateLabel, Frame, input, primary, secondary, useData } from "./Home";
+import { api, card, dateLabel, Frame, GameForm, input, primary, roomLabel, secondary, useData } from "./Home";
 import { useRoom } from "./useRoom";
 
 function Avatar({ person }: { person: Profile }) {
@@ -31,8 +32,10 @@ function Avatar({ person }: { person: Profile }) {
 function Heading({ match }: { match: Match }) {
   return (
     <div>
+      <p className="text-sm text-slate-600 wrap-anywhere">{roomLabel(match)}</p>
       <p className="text-sm font-semibold text-indigo-700">
-        第{match.round}戦　·　{match.low ? "低い" : "高い"}方が勝ち　·　{match.live ? "常時公開" : "一斉公開"}
+        第{match.gameRound ?? match.round}戦　·　{match.low ? "低い" : "高い"}方が勝ち　·　
+        {match.live ? "常時公開" : "一斉公開"}
       </p>
       <h1 className="mt-1 text-2xl font-bold wrap-anywhere">{match.title}</h1>
       <p className="mt-1 text-sm text-slate-500">
@@ -119,16 +122,35 @@ function Results({ match }: { match: Match }) {
 
 export function ResultPage() {
   const { id } = useParams();
+  const { state } = useLocation();
+  const navigate = useNavigate();
+  const history = state?.from === "history";
+  const sameRoom = history && new URLSearchParams(state.search).has("room");
   const { data, error } = useData<Match>(`${api}/results/${encodeURIComponent(id ?? "")}`);
   return (
-    <Frame>
+    <Frame
+      nav={
+        history ? (
+          <button type="button" onClick={() => navigate(-1)}>
+            ← 元の履歴一覧に戻る
+          </button>
+        ) : state?.from === "room" && data ? (
+          <Link to={`/score/rooms/${data.roomId}`}>← ルームに戻る</Link>
+        ) : (
+          <Link to="/score/results">全員の対戦履歴を見る</Link>
+        )
+      }
+    >
+      <p className="font-bold">対戦結果</p>
       {data ? (
         <>
           <Heading match={data} />
           <Results match={data} />
-          <Link className={secondary} to={`/score/results?room=${data.roomId}`}>
-            同じルームの対戦履歴
-          </Link>
+          {!sameRoom && (
+            <Link className={secondary} to={`/score/results?room=${data.roomId}`}>
+              このゲーム会の履歴を見る
+            </Link>
+          )}
         </>
       ) : (
         <p>{error || "読み込み中…"}</p>
@@ -239,13 +261,62 @@ function ScoreInput({ room, user, busy, act }: Controls) {
   );
 }
 
+function Publish({ room, busy, act }: Controls) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const verb = room.live ? "ゲーム終了" : "発表する";
+  return (
+    <>
+      <button type="button" className={`${primary} w-full`} disabled={busy} onClick={() => dialog.current?.showModal()}>
+        {verb}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-labelledby="publish-title"
+        className="m-auto w-96 max-w-[92vw] rounded-2xl p-5 text-slate-900 backdrop:bg-slate-950/50"
+      >
+        <h2 id="publish-title" className="font-bold text-lg wrap-anywhere">
+          {room.title} 第{room.gameRound ?? room.round}戦
+        </h2>
+        <p className="my-3">この{room.players.length}人の得点を発表しますか？</p>
+        <ul className="max-h-[35vh] overflow-auto space-y-2">
+          {room.players.map((p) => (
+            <li key={p.id} className="flex items-center gap-2 wrap-anywhere">
+              <Avatar person={p} />
+              {p.displayName}
+            </li>
+          ))}
+        </ul>
+        <p className="my-4 text-sm text-slate-600">
+          結果は全メンバーに公開され、履歴に残ります。発表後は変更できません。
+        </p>
+        <div className="flex justify-end gap-2">
+          <button type="button" className={secondary} onClick={() => dialog.current?.close()}>
+            キャンセル
+          </button>
+          <button
+            type="button"
+            className={primary}
+            disabled={busy}
+            onClick={() => {
+              dialog.current?.close();
+              act({ type: "publish" });
+            }}
+          >
+            {verb}
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 function InProgress(props: Controls) {
   const { room, user, busy, act } = props;
   const manage = canManage(room, user);
   const waiting = room.players.filter((p) => !p.ready);
   const ready = room.players.length > 0 && !waiting.length;
   const playing = room.players.some((p) => p.id === user.id);
-  const verb = room.live ? "ゲーム終了" : "発表";
+  const advance = canAdvance(room, user);
   return (
     <>
       <ScoreInput key={String(playing)} {...props} />
@@ -264,7 +335,7 @@ function InProgress(props: Controls) {
               <span className={p.ready ? "font-semibold text-teal-700" : "text-slate-500"}>
                 {p.ready ? (room.live ? `${Number(p.points) / 100} 点` : "✓ 確定") : "未入力"}
               </span>
-              {room.owner.id === user.id && !p.ready && p.id !== user.id && (
+              {manage && !p.ready && p.id !== user.id && (
                 <button
                   type="button"
                   className="px-1 py-3 text-rose-700"
@@ -284,23 +355,11 @@ function InProgress(props: Controls) {
             ? "参加者を待っています"
             : waiting.length
               ? `${waiting.map((p) => p.displayName).join("、")} の入力を待っています`
-              : `${room.owner.displayName}（オーナー）による${verb}を待っています`}
+              : advance
+                ? "全員の入力が完了しました！"
+                : "結果発表を待っています"}
         </p>
-        {manage && (
-          <button
-            className={`${primary} w-full`}
-            type="button"
-            disabled={busy || !ready}
-            onClick={() => {
-              if (
-                confirm(`${room.players.length}人の得点を発表しますか？ 結果は全メンバーに公開され、変更できません。`)
-              )
-                act({ type: "publish" });
-            }}
-          >
-            {room.live ? "ゲーム終了" : "みんなの得点を公開"}
-          </button>
-        )}
+        {advance && ready && <Publish key={room.version} {...props} />}
         {playing && (
           <button
             className="mt-2 w-full py-3 text-sm text-slate-600"
@@ -325,6 +384,7 @@ export function RoomPage() {
 function RoomView({ id }: { id: string }) {
   const { user } = useAuth();
   const { room, busy, error, act, gone } = useRoom(id);
+  const [changing, setChanging] = useState("");
   const [celebrate, setCelebrate] = useState("");
   const previous = useRef<Room | undefined>(undefined);
   useEffect(() => {
@@ -360,23 +420,39 @@ function RoomView({ id }: { id: string }) {
         <>
           {celebrate === room.matchId && <Confetti />}
           <Results match={room} />
-          <div className="flex flex-wrap gap-2">
-            {room.owner.id === user.id && (
-              <button type="button" className={primary} disabled={busy} onClick={() => act({ type: "rematch" })}>
-                もう一度遊ぶ
-              </button>
-            )}
-            <Link to={`/score/results/${room.matchId}`} className={secondary}>
-              今回の結果を開く
-            </Link>
-          </div>
+          {changing === room.matchId ? (
+            <GameForm
+              onSubmit={(settings) => act({ type: "changeGame", ...settings })}
+              onCancel={() => setChanging("")}
+            />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {canAdvance(room, user) && (
+                <>
+                  <button type="button" className={primary} disabled={busy} onClick={() => act({ type: "rematch" })}>
+                    もう一度遊ぶ
+                  </button>
+                  <button type="button" className={secondary} disabled={busy} onClick={() => setChanging(room.matchId)}>
+                    別のゲームを遊ぶ
+                  </button>
+                </>
+              )}
+              <Link state={{ from: "room" }} to={`/score/results/${room.matchId}`} className={secondary}>
+                今回の結果を開く
+              </Link>
+            </div>
+          )}
         </>
       ) : (
         <InProgress key={room.matchId} room={room} user={user} act={act} busy={busy} />
       )}
       <Invite />
-      <Link className="block text-sm font-medium text-indigo-700" to={`/score/results?room=${room.roomId}`}>
-        このルームの対戦履歴 →
+      <Link
+        state={{ from: "room" }}
+        className="block text-sm font-medium text-indigo-700"
+        to={`/score/results?room=${room.roomId}`}
+      >
+        このゲーム会の履歴 →
       </Link>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
         <span>有効期限 {dateLabel(room.expiresAt)}</span>
@@ -386,11 +462,11 @@ function RoomView({ id }: { id: string }) {
             disabled={busy}
             className="py-3 text-rose-700"
             onClick={() => {
-              if (confirm("このルームを削除しますか？ 未発表の得点は消えます。発表済みの履歴は残ります。"))
+              if (confirm("ゲーム会を終了しますか？ 未発表の得点は消えます。発表済みの履歴は残ります。"))
                 act({ type: "delete" });
             }}
           >
-            ルームを削除
+            ゲーム会を終了
           </button>
         )}
       </div>
