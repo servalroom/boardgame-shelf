@@ -89,11 +89,11 @@ function Points({ player }: { player: DisplayPlayer }) {
 
 type Seat = DisplayPlayer & { key: string };
 
-function Podium({ players }: { players: Seat[] }) {
+function Podium({ players, total }: { players: Seat[]; total: number }) {
   return (
     <section className="display-winners">
       <h2>🎉 おめでとう！</h2>
-      <div className="display-champions" data-count={players.length}>
+      <div className="display-champions" data-count={players.length} data-total={total}>
         {players.map((p) => (
           <div key={p.key}>
             <Avatar person={p} />
@@ -246,7 +246,11 @@ function Board({
         </div>
       </header>
       <div className="display-body">
-        {room.endedAt ? <Podium players={slice(first, perPodium)} /> : <Progress room={room} url={url} qr={qr} />}
+        {room.endedAt ? (
+          <Podium players={slice(first, perPodium)} total={first.length} />
+        ) : (
+          <Progress room={room} url={url} qr={qr} />
+        )}
         {list.length > 0 && (
           <ul>
             {slice(list, perPage).map((p) => (

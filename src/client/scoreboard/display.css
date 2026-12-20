@@ -151,12 +151,14 @@
 }
 .display-champions[data-count="1"] {
   grid-template-columns: 1fr;
+}
+.display-champions[data-total="1"] {
   --icon: calc(var(--name) * 3.3);
 }
 .display-champions b {
   font-size: 1.6em;
 }
-.display-champions[data-count="1"] b {
+.display-champions[data-total="1"] b {
   font-size: 2.9em;
 }
 .display-body li > b:last-child {
@@ -243,14 +245,16 @@
   .display-count {
     font-size: 1.45em;
   }
-  .display-champions[data-count="1"] {
+  .display-champions[data-total="1"] {
     --icon: calc(var(--name) * 2.4);
   }
-  .display-champions[data-count="1"] b {
+  .display-champions[data-total="1"] b {
     font-size: 2em;
   }
   .display-champions:is([data-count="3"], [data-count="4"]) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .display-champions:not([data-total="1"], [data-total="2"]) {
     font-size: 1em;
   }
   .display-body li {
