@@ -16,10 +16,9 @@ boardgame-shelfは、ボードゲーム会で「今日は5人だけど何がで�
 
 - Discordログイン/ログアウト。対象サーバーのメンバーのみ利用可
 - ゲームの登録、編集、削除(所有者・登録者は自分に関わるゲームのみ、管理者は全件)
-- ゲーム一覧(キーワード、プレイ人数、所有者、タグで絞り込み)
+- ゲーム一覧(キーワード、プレイ人数、所有者で絞り込み)
 - ゲーム詳細(写真、人数、プレイ時間、コメント)
 - 写真登録(上限は`src/shared/constants.ts`参照)
-- タグによる分類(登録は任意。誰でも登録できる)
 
 ### スコープ外(恒久的に扱わない)
 
@@ -51,14 +50,13 @@ src/
       games.ts
       photos.ts
       img.ts
-      tags.ts
       me.ts
     discord/
       verify.ts               Interactions署名(Ed25519)検証
       interactions.ts          POST /discord/interactionsハンドラ(PING応答、/shelfのレコメンド)
       recommend.ts              人数・online/realでのゲーム絞り込みとランダム選出(純粋関数)
     db/                     D1クエリのラッパー(テーブル単位に分割)
-      users.ts / sessions.ts / games.ts / photos.ts / tags.ts
+      users.ts / sessions.ts / games.ts / photos.ts
       index.ts               上記の再エクスポート(呼び出し側は "../db" のまま参照する)
   client/                  React + Vite SPA
     main.tsx / App.tsx
@@ -112,5 +110,4 @@ biome.json
 - 所有者(実際の持ち主)と登録者(入力した人)を分けて持つ。会場では持ってきた本人以外がまとめて入力することが実際に起きるため。登録フォームで所有者をメンバーから選べるようにし(既定は自分)、編集・削除は所有者・登録者・adminの三者に許す。所有者に指定できるのはログイン済みのメンバーだけとする(`users`への外部キーを保てるため。未ログインの人の持ち物は、その人が一度ログインすれば選べるようになる)
 - 写真は1ゲームあたり5枚まで、1枚あたり2MBまでとする(`src/shared/constants.ts`が正。他ドキュメントはこの節を参照する)
 - 表示名はDiscordの名前をそのまま使う。サイト内で個別に変更する機能は持たず、ログインのたびにDiscord側の最新の名前で上書きする
-- タグ(`tags`と中間テーブル`game_tags`)は候補リストや承認フローを設けず、メンバーなら誰でも新規作成し任意のゲームに付与できる自由記述とする
 - 公開ドメインは `servalroom.com` のサブドメイン `game.servalroom.com` を使う。`cloudflare.config.ts`の`worker.domains`に設定し、`cf deploy --prebuilt`時にCloudflare側のCustom Domainとして自動アタッチされる。旧ドメイン`game.oykdn.com`はCloudflareのRedirect Rulesで`game.servalroom.com`へ301リダイレクトする(Worker側の設定ではないためこのリポジトリでは管理しない)

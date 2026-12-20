@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { canEditGame } from "../../shared/authz";
-import type { GameDetail, Tag } from "../../shared/types";
-import { addGameTag, deleteGame, errorMessage, getGame, listTags, removeGameTag } from "../api";
+import type { GameDetail } from "../../shared/types";
+import { deleteGame, errorMessage, getGame } from "../api";
 import { useAuth } from "../auth-context";
 import { bgaUrl } from "../bga";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/dads/Button";
-import { Input } from "../components/dads/Input";
 import { GameListLink } from "../components/GameListLink";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { playersLabel, playTimeLabel } from "../game-format";
@@ -22,10 +21,6 @@ export function GameDetailPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const [choosing, setChoosing] = useState(false);
-  const [tagInput, setTagInput] = useState("");
-  const [tagError, setTagError] = useState<string | null>(null);
-  const [availableTags, setAvailableTags] = useState<Tag[]>([]);
-  const [tagBusy, setTagBusy] = useState(false);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -33,7 +28,6 @@ export function GameDetailPage() {
       return;
     }
     setActionError(null);
-    setTagError(null);
     setError(null);
     setGame(undefined);
     let cancelled = false;
@@ -48,13 +42,6 @@ export function GameDetailPage() {
       cancelled = true;
     };
   }, [id]);
-
-  useEffect(() => {
-    // タグ候補は入力補助でしかなく、取得に失敗してもタグ入力自体は続行できるため無視する(意図的)
-    listTags()
-      .then(setAvailableTags)
-      .catch(() => {});
-  }, []);
 
   if (error) {
     return (
@@ -85,40 +72,6 @@ export function GameDetailPage() {
 
   const canEdit = canEditGame(game, user);
   const time = playTimeLabel(game);
-
-  async function handleAddTag(e: React.FormEvent) {
-    e.preventDefault();
-    const name = tagInput.trim();
-    if (!name || !game || tagBusy) {
-      return;
-    }
-    setTagError(null);
-    setTagBusy(true);
-    try {
-      const tags = await addGameTag(game.id, name);
-      setGame((prev) => (prev ? { ...prev, tags, tagNames: tags.map((t) => t.name) } : prev));
-      setTagInput("");
-    } catch (err) {
-      setTagError(errorMessage(err, "タグの追加に失敗しました"));
-    } finally {
-      setTagBusy(false);
-    }
-  }
-
-  function handleRemoveTag(tagId: string) {
-    if (!game || tagBusy) return;
-    setTagBusy(true);
-    removeGameTag(game.id, tagId)
-      .then(() => {
-        setGame((prev) => {
-          if (!prev) return prev;
-          const tags = prev.tags.filter((t) => t.id !== tagId);
-          return { ...prev, tags, tagNames: tags.map((t) => t.name) };
-        });
-      })
-      .catch((err: unknown) => setTagError(errorMessage(err, "タグの削除に失敗しました")))
-      .finally(() => setTagBusy(false));
-  }
 
   return (
     <main className="mx-auto max-w-2xl p-4">
@@ -170,50 +123,6 @@ export function GameDetailPage() {
             </button>
           ))}
         </div>
-      )}
-
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {game.tags.map((tag) => (
-          <span
-            key={tag.id}
-            className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1 text-sm text-ink"
-          >
-            #{tag.name}
-            <button
-              type="button"
-              onClick={() => handleRemoveTag(tag.id)}
-              disabled={tagBusy}
-              aria-label={`タグ「${tag.name}」を削除`}
-              className="grid size-7 place-items-center text-muted active:text-ink disabled:opacity-50"
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        <form onSubmit={handleAddTag} className="flex items-center gap-1">
-          <Input
-            list="tag-suggestions"
-            value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
-            aria-label="タグを追加"
-            placeholder="タグを追加"
-            maxLength={30}
-            className="w-36"
-          />
-          <datalist id="tag-suggestions">
-            {availableTags.map((tag) => (
-              <option key={tag.id} value={tag.name} />
-            ))}
-          </datalist>
-          <Button variant="outline" type="submit" disabled={tagInput.trim().length === 0 || tagBusy}>
-            追加
-          </Button>
-        </form>
-      </div>
-      {tagError && (
-        <p role="alert" className="mt-1 text-sm text-danger">
-          {tagError}
-        </p>
       )}
 
       <dl className="mt-6 divide-y divide-line border-y border-line [&>div]:py-3 [&_dt]:font-bold [&_dd]:min-w-0 [&_dd]:wrap-anywhere">

@@ -5,7 +5,6 @@ import type {
   GameDetail,
   GamePhoto,
   Member,
-  Tag,
   UpdateGameRequest,
   User,
 } from "../shared/types";
@@ -100,20 +99,4 @@ export async function uploadGamePhoto(gameId: string, blob: Blob): Promise<GameP
 
 export async function deletePhoto(photoId: string): Promise<void> {
   await request<void>(`/api/photos/${photoId}`, { method: "DELETE" });
-}
-
-export async function listTags(): Promise<Tag[]> {
-  return request<Tag[]>("/api/tags");
-}
-
-export async function addGameTag(gameId: string, name: string): Promise<Tag[]> {
-  return request<Tag[]>(`/api/games/${gameId}/tags`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name }),
-  });
-}
-
-export async function removeGameTag(gameId: string, tagId: string): Promise<void> {
-  await request<void>(`/api/games/${gameId}/tags/${tagId}`, { method: "DELETE" });
 }

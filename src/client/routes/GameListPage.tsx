@@ -18,7 +18,6 @@ function parseCriteria(params: URLSearchParams): GameFilterCriteria {
     players: Number.isInteger(players) && players > 0 ? players : null,
     keyword: params.get("q") ?? "",
     ownerId: params.get("owner"),
-    tags: params.getAll("tag"),
   };
 }
 
@@ -96,11 +95,6 @@ export function GameListPage() {
     return [...map.entries()].sort((a, b) => a[1].ownerName.localeCompare(b[1].ownerName, "ja"));
   }, [games]);
 
-  const tags = useMemo(() => {
-    if (!games) return [];
-    return [...new Set(games.flatMap((g) => g.tagNames))].sort((a, b) => a.localeCompare(b, "ja"));
-  }, [games]);
-
   const filtered = useMemo(() => (games ? filterGames(games, criteria) : []), [games, criteria]);
 
   function updateParam(key: string, value: string | null) {
@@ -121,19 +115,7 @@ export function GameListPage() {
     updateParam("owner", criteria.ownerId === id ? null : id);
   }
 
-  function toggleTag(name: string) {
-    const next = new URLSearchParams(searchParams);
-    const current = next.getAll("tag");
-    next.delete("tag");
-    const nextTags = current.includes(name) ? current.filter((t) => t !== name) : [...current, name];
-    for (const t of nextTags) {
-      next.append("tag", t);
-    }
-    setSearchParams(next, { replace: true });
-  }
-
-  const hasActiveFilter =
-    criteria.players !== null || criteria.keyword !== "" || criteria.ownerId !== null || criteria.tags.length > 0;
+  const hasActiveFilter = criteria.players !== null || criteria.keyword !== "" || criteria.ownerId !== null;
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 pb-16">
@@ -201,30 +183,6 @@ export function GameListPage() {
                   className={`${chipClass(criteria.ownerId === id)} inline-flex max-w-full items-center gap-1.5 px-3`}
                 >
                   <Owner game={game} />
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        )}
-
-        {tags.length > 0 && (
-          <fieldset
-            aria-labelledby="tag-filter"
-            className="min-w-0 space-y-2 sm:flex sm:items-start sm:gap-4 sm:space-y-0"
-          >
-            <p id="tag-filter" className="w-20 shrink-0 text-sm font-bold sm:py-2">
-              タグ
-            </p>
-            <div className="flex min-w-0 flex-wrap gap-2">
-              {tags.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => toggleTag(tag)}
-                  aria-pressed={criteria.tags.includes(tag)}
-                  className={`${chipClass(criteria.tags.includes(tag))} px-3 wrap-anywhere`}
-                >
-                  #{tag}
                 </button>
               ))}
             </div>

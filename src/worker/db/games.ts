@@ -1,7 +1,5 @@
 import type { CreateGameRequest, Game, UpdateGameRequest } from "../../shared/types";
 
-const TAG_SEPARATOR = "\u001f";
-
 type GameRow = {
   id: string;
   owner_id: string;
@@ -21,7 +19,6 @@ type GameRow = {
   created_at: number;
   updated_at: number;
   thumbnail_key: string | null;
-  tag_names_concat: string | null;
 };
 
 const GAME_COLUMNS_WITH_THUMBNAIL = `
@@ -29,15 +26,7 @@ const GAME_COLUMNS_WITH_THUMBNAIL = `
   g.registered_by_id, r.display_name AS registered_by_name,
   g.title, g.min_players, g.max_players,
   g.play_time_min, g.play_time_max, g.note, g.bgg_id, g.bga_slug, g.status, g.created_at, g.updated_at,
-  p.r2_key AS thumbnail_key,
-  (
-    SELECT GROUP_CONCAT(name, char(31)) FROM (
-      SELECT t.name AS name FROM game_tags gt
-      JOIN tags t ON t.id = gt.tag_id
-      WHERE gt.game_id = g.id
-      ORDER BY t.name ASC
-    )
-  ) AS tag_names_concat
+  p.r2_key AS thumbnail_key
 `;
 
 const OWNER_JOIN = `
@@ -54,10 +43,6 @@ const THUMBNAIL_JOIN = `
 
 export function imgUrl(r2Key: string | null): string | null {
   return r2Key ? `/img/${r2Key}` : null;
-}
-
-function parseTagNames(concat: string | null): string[] {
-  return concat ? concat.split(TAG_SEPARATOR) : [];
 }
 
 function toGame(row: GameRow): Game {
@@ -78,7 +63,6 @@ function toGame(row: GameRow): Game {
     bgaSlug: row.bga_slug,
     status: row.status,
     thumbnailUrl: imgUrl(row.thumbnail_key),
-    tagNames: parseTagNames(row.tag_names_concat),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

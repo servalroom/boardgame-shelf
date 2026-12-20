@@ -30,11 +30,9 @@ function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
     bgaSlug: null,
     status: "available",
     thumbnailUrl: null,
-    tagNames: [],
     createdAt: 0,
     updatedAt: 0,
     photos: [],
-    tags: [],
     ...overrides,
   };
 }
