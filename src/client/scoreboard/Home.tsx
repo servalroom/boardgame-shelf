@@ -10,15 +10,12 @@ import {
 import type { Game } from "../../shared/types";
 import { ApiError, errorMessage, request } from "../api";
 import { useAuth } from "../auth-context";
+import { Button } from "../components/dads/Button";
+import { Input } from "../components/dads/Input";
+import { Radio } from "../components/dads/Radio";
 import { playersLabel } from "../game-format";
 export const api = "/api/score";
-export const primary =
-  "inline-flex justify-center items-center rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white hover:bg-indigo-700 disabled:bg-slate-300 disabled:text-slate-600";
-export const secondary =
-  "inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50";
-export const card = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
-export const input =
-  "min-w-0 w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 focus:outline-indigo-600";
+export const card = "rounded-lg border border-line bg-white p-4 sm:p-6";
 
 export function Frame({
   children,
@@ -28,8 +25,10 @@ export function Frame({
   nav?: ReactNode;
 }) {
   return (
-    <main className="mx-auto max-w-xl space-y-5 px-4 py-6 pb-16 text-slate-900">
-      <nav className="flex items-center justify-between text-sm font-medium text-indigo-700">{nav}</nav>
+    <main className="mx-auto max-w-xl space-y-5 px-4 py-6 pb-16 text-ink">
+      <nav className="flex flex-wrap items-center justify-between gap-2 text-sm font-medium text-action [&>a:not([data-variant])]:underline [&>a]:underline-offset-4 [&>button]:underline">
+        {nav}
+      </nav>
       {children}
     </main>
   );
@@ -76,7 +75,7 @@ function HistoryList({ items }: { items: Summary[] }) {
     const saved = sessionStorage.getItem("score-history");
     if (saved?.startsWith(`${location.key}:`)) window.scrollTo(0, Number(saved.split(":")[1]));
   }, [location.key]);
-  if (!items.length) return <p className={`${card} text-sm text-slate-500`}>対戦結果はありません</p>;
+  if (!items.length) return <p className={`${card} text-sm text-muted`}>対戦結果はありません</p>;
   const days = new Map<string, Map<string, Summary[]>>();
   for (const item of items) {
     const day = new Date(Number(item.endedAt) * 1000).toLocaleDateString("ja-JP", {
@@ -98,15 +97,15 @@ function HistoryList({ items }: { items: Summary[] }) {
         <section key={day} className="space-y-3">
           <h2 className="font-bold">{day}</h2>
           {Array.from(tables, ([id, rows]) => (
-            <div key={id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              <h3 className="bg-slate-50 px-4 py-3 text-sm font-semibold wrap-anywhere">
+            <div key={id} className="rounded-lg border border-line bg-white">
+              <h3 className="rounded-t-lg bg-surface px-4 py-3 text-sm font-bold wrap-anywhere">
                 {roomLabel(rows[0])} · {rows[0].owner.displayName} 主催
               </h3>
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-line">
                 {rows.map((item) => (
                   <li key={item.matchId}>
                     <Link
-                      className="flex items-center justify-between gap-3 p-4 hover:bg-indigo-50"
+                      className="flex items-center justify-between gap-3 p-4 hover:bg-tint"
                       state={{ from: "history", search: location.search }}
                       onClick={() => {
                         sessionStorage.setItem("score-history", `${location.key}:${window.scrollY}`);
@@ -115,9 +114,9 @@ function HistoryList({ items }: { items: Summary[] }) {
                     >
                       <div className="min-w-0">
                         {roomLabel(item) !== roomLabel(rows[0]) && (
-                          <div className="text-xs text-indigo-700 wrap-anywhere">発表時の卓名　{roomLabel(item)}</div>
+                          <div className="text-sm text-muted wrap-anywhere">発表時の卓名　{roomLabel(item)}</div>
                         )}
-                        <div className="mt-1 text-xs text-slate-500">
+                        <div className="mt-1 text-sm text-muted">
                           {new Date(Number(item.endedAt) * 1000).toLocaleTimeString("ja-JP", {
                             timeZone: "Asia/Tokyo",
                             hour: "2-digit",
@@ -125,9 +124,9 @@ function HistoryList({ items }: { items: Summary[] }) {
                           })}{" "}
                           · 第{item.gameRound ?? item.round}戦 · {item.count}人
                         </div>
-                        <div className="mt-1 font-semibold wrap-anywhere">{item.title}</div>
+                        <div className="mt-1 font-bold wrap-anywhere">{item.title}</div>
                       </div>
-                      <span className="shrink-0 text-sm font-medium text-indigo-700">
+                      <span className="shrink-0 text-sm font-medium text-action">
                         {item.myPoints === null ? "結果" : `自分 ${item.myPoints / 100}点`} ›
                       </span>
                     </Link>
@@ -143,23 +142,20 @@ function HistoryList({ items }: { items: Summary[] }) {
 }
 function RoomGroup({ room }: { room: RoomSummary }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3">
+    <section className="rounded-lg border border-line bg-white">
+      <div className="flex items-center justify-between gap-2 rounded-t-lg border-b border-line bg-surface px-4 py-3">
         <div className="min-w-0">
-          <h2 className="font-semibold wrap-anywhere">{roomLabel(room)}</h2>
-          <p className="text-xs text-slate-500 wrap-anywhere">{room.owner.displayName} 主催</p>
+          <h2 className="font-bold wrap-anywhere">{roomLabel(room)}</h2>
+          <p className="text-sm text-muted wrap-anywhere">{room.owner.displayName} 主催</p>
         </div>
-        <Link className="shrink-0 py-2 text-sm font-medium text-indigo-700" to={`/score/results?room=${room.roomId}`}>
+        <Link className="text-link shrink-0 py-2 text-sm" to={`/score/results?room=${room.roomId}`}>
           卓の履歴 →
         </Link>
       </div>
-      <Link
-        className="flex items-center justify-between gap-3 p-4 hover:bg-indigo-50"
-        to={`/score/rooms/${room.roomId}`}
-      >
+      <Link className="flex items-center justify-between gap-3 p-4 hover:bg-tint" to={`/score/rooms/${room.roomId}`}>
         <div className="min-w-0">
-          <div className="mb-1 text-xs text-slate-500">
-            <span className={room.endedAt ? "text-slate-600" : "font-semibold text-teal-700"}>
+          <div className="mb-1 text-sm text-muted">
+            <span className={room.endedAt ? "text-muted" : "font-bold text-success"}>
               {room.endedAt ? "発表済み" : "進行中"}
             </span>{" "}
             · 第{room.gameRound ?? room.round}戦 · {room.count}人
@@ -172,7 +168,7 @@ function RoomGroup({ room }: { room: RoomSummary }) {
                   <span
                     key={p.id}
                     title={p.displayName}
-                    className="grid size-7 place-items-center overflow-hidden rounded-full bg-indigo-100 text-xs text-indigo-800 ring-2 ring-white"
+                    className="grid size-7 place-items-center overflow-hidden rounded-full bg-tint-strong text-xs text-action ring-2 ring-white"
                   >
                     {p.avatarUrl ? (
                       <img alt={p.displayName} src={p.avatarUrl} className="size-7" />
@@ -183,26 +179,26 @@ function RoomGroup({ room }: { room: RoomSummary }) {
                 ))}
               </div>
               {!room.endedAt && (
-                <span className="text-xs text-slate-500">
+                <span className="text-sm text-muted">
                   入力済み {room.players.filter((p) => p.ready).length} / {room.count}人
                 </span>
               )}
             </div>
           )}
         </div>
-        <span className="shrink-0 text-sm font-semibold text-indigo-700">卓に入る ›</span>
+        <span className="shrink-0 text-sm font-bold text-action">卓に入る ›</span>
       </Link>
       {room.recent.map((match) => (
         <Link
           key={match.matchId}
-          className="flex items-center justify-between gap-2 border-t border-slate-100 px-4 py-3 text-sm hover:bg-indigo-50"
+          className="flex items-center justify-between gap-2 border-t border-line px-4 py-3 text-sm hover:bg-tint"
           to={`/score/results/${match.matchId}`}
           state={{ from: "home" }}
         >
           <span className="min-w-0 wrap-anywhere">
-            {match.title} <span className="text-slate-500">第{match.gameRound ?? match.round}戦</span>
+            {match.title} <span className="text-muted">第{match.gameRound ?? match.round}戦</span>
           </span>
-          <span className="shrink-0 text-indigo-700">結果を見る ›</span>
+          <span className="shrink-0 text-action">結果を見る ›</span>
         </Link>
       ))}
     </section>
@@ -216,14 +212,14 @@ export function ScoreHome() {
     <Frame
       nav={
         <>
-          <Link className={primary} to="/score/new">
-            ＋ 卓を立てる
-          </Link>
+          <Button asChild variant="solid-fill">
+            <Link to="/score/new">＋ 卓を立てる</Link>
+          </Button>
           <Link to="/score/results">全員の対戦履歴 →</Link>
         </>
       }
     >
-      <h1 className="text-xl font-bold">卓別の対戦</h1>
+      <h1 className="text-2xl font-bold">卓別の対戦</h1>
       {data ? (
         data.length ? (
           [true, false].map((mine) => {
@@ -233,9 +229,7 @@ export function ScoreHome() {
             return (
               rooms.length > 0 && (
                 <div key={String(mine)} className="space-y-3">
-                  <h2 className="text-sm font-semibold text-slate-600">
-                    {mine ? "参加・主催している卓" : "その他の卓"}
-                  </h2>
+                  <h2 className="text-base font-bold text-ink">{mine ? "参加・主催している卓" : "その他の卓"}</h2>
                   {rooms.map((room) => (
                     <RoomGroup key={room.roomId} room={room} />
                   ))}
@@ -249,7 +243,7 @@ export function ScoreHome() {
       ) : (
         <p>{error || "読み込み中…"}</p>
       )}
-      <p className="text-sm text-slate-500">卓は最終操作から24時間で終了します。発表した結果は対戦履歴に残ります。</p>
+      <p className="text-sm text-muted">卓は最終操作から24時間で終了します。発表した結果は対戦履歴に残ります。</p>
     </Frame>
   );
 }
@@ -288,30 +282,29 @@ export function History() {
           change(0, String(new FormData(e.currentTarget).get("q")).trim());
         }}
       >
-        <input
+        <Input
           type="search"
           name="q"
-          className={input}
           defaultValue={params.get("q") ?? ""}
           aria-label="タイトルで検索"
           placeholder="タイトルで検索"
         />
-        <button type="submit" className={`${secondary} shrink-0`}>
+        <Button variant="outline" className="shrink-0" type="submit">
           検索
-        </button>
+        </Button>
       </form>
       {data ? <HistoryList items={data.items} /> : <p>{error || "読み込み中…"}</p>}
       <div className="flex items-center justify-between">
-        {(page > 0 || data?.more) && <span className="text-sm text-slate-500">{page + 1}ページ目</span>}
+        {(page > 0 || data?.more) && <span className="text-sm text-muted">{page + 1}ページ目</span>}
         {page > 0 && (
-          <button type="button" className={secondary} onClick={() => change(page - 1)}>
+          <Button variant="outline" type="button" onClick={() => change(page - 1)}>
             前へ
-          </button>
+          </Button>
         )}
         {data?.more && (
-          <button type="button" className={`${secondary} ml-auto`} onClick={() => change(page + 1)}>
+          <Button variant="outline" className="ml-auto" type="button" onClick={() => change(page + 1)}>
             次へ
-          </button>
+          </Button>
         )}
       </div>
     </Frame>
@@ -321,14 +314,15 @@ export function History() {
 function Choice({ label, name, choices }: { label: string; name: string; choices: string[] }) {
   return (
     <fieldset>
-      <legend className="mb-2 text-sm font-semibold">{label}</legend>
-      <div className="grid grid-cols-2 gap-2">
+      <legend className="mb-2 text-base font-bold">{label}</legend>
+      <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
         {choices.map((choice, i) => (
           <label
             key={choice}
-            className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 py-3 text-sm has-checked:border-indigo-600 has-checked:bg-indigo-50 has-checked:text-indigo-900"
+            htmlFor={`${name}-${i}`}
+            className="flex cursor-pointer items-center justify-center gap-2 rounded border border-outline py-3 text-sm has-checked:border-action has-checked:bg-tint has-checked:font-bold has-checked:text-action"
           >
-            <input type="radio" className="accent-indigo-600" name={name} defaultChecked={!i} value={i} />
+            <Radio id={`${name}-${i}`} name={name} defaultChecked={!i} value={i} />
             {choice}
           </label>
         ))}
@@ -348,44 +342,42 @@ export function TableChoices({ game }: { game: Pick<Game, "title" | "id"> }) {
       {!data && <p>{error || "卓を探しています…"}</p>}
       {next && next.length > 0 && (
         <section className="space-y-2">
-          <h3 className="font-semibold">次の対戦を始められる卓</h3>
+          <h3 className="font-bold">次の対戦を始められる卓</h3>
           {next.map((room) => (
-            <Link
-              className={`${secondary} w-full justify-between gap-2`}
-              key={room.roomId}
-              to={`/score/new?game=${game.id}`}
-              state={{
-                table: { roomId: room.roomId, matchId: room.matchId, version: room.version, name: roomLabel(room) },
-              }}
-            >
-              <span className="wrap-anywhere">
-                {roomLabel(room)} · {room.count}人
-              </span>
-              <span className="shrink-0">この卓を使う ›</span>
-            </Link>
+            <Button asChild variant="outline" className="w-full justify-between gap-2 leading-snug" key={room.roomId}>
+              <Link
+                to={`/score/new?game=${game.id}`}
+                state={{
+                  table: { roomId: room.roomId, matchId: room.matchId, version: room.version, name: roomLabel(room) },
+                }}
+              >
+                <span className="wrap-anywhere">
+                  {roomLabel(room)} <span className="whitespace-nowrap">· {room.count}人</span>
+                </span>
+                <span className="shrink-0">この卓を使う ›</span>
+              </Link>
+            </Button>
           ))}
         </section>
       )}
       {playing && playing.length > 0 && (
         <section className="space-y-2">
-          <h3 className="font-semibold">このゲームを遊んでいる卓</h3>
+          <h3 className="font-bold">このゲームを遊んでいる卓</h3>
           {playing.map((room) => (
-            <Link
-              className={`${secondary} w-full justify-between gap-2`}
-              key={room.roomId}
-              to={`/score/rooms/${room.roomId}`}
-            >
-              <span className="wrap-anywhere">
-                {roomLabel(room)} · {room.count}人
-              </span>
-              <span className="shrink-0">参加・観戦 ›</span>
-            </Link>
+            <Button asChild variant="outline" className="w-full justify-between gap-2 leading-snug" key={room.roomId}>
+              <Link to={`/score/rooms/${room.roomId}`}>
+                <span className="wrap-anywhere">
+                  {roomLabel(room)} <span className="whitespace-nowrap">· {room.count}人</span>
+                </span>
+                <span className="shrink-0">参加・観戦 ›</span>
+              </Link>
+            </Button>
           ))}
         </section>
       )}
-      <Link className={`${primary} w-full`} to={`/score/new?game=${game.id}`}>
-        ＋ 新しい卓を立てる
-      </Link>
+      <Button asChild variant="solid-fill" className="w-full">
+        <Link to={`/score/new?game=${game.id}`}>＋ 新しい卓を立てる</Link>
+      </Button>
     </div>
   );
 }
@@ -398,9 +390,7 @@ export function NewRoom() {
   return (
     <Frame nav={game ? <Link to={`/games/${encodeURIComponent(game)}`}>← ゲーム詳細に戻る</Link> : undefined}>
       <h1 className="text-2xl font-bold">{table ? `${table.name}で次の対戦を始める` : "卓を立てる"}</h1>
-      {!table && (
-        <p className="text-sm text-slate-600">卓名はフレンズの名前から自動で決まります。後から変更できます。</p>
-      )}
+      {!table && <p className="text-sm text-muted">卓名はフレンズの名前から自動で決まります。後から変更できます。</p>}
       <GameForm
         key={game}
         initial={game}
@@ -481,31 +471,23 @@ export function GameForm({
       {manual || selected ? (
         <div>
           <div className="flex justify-between items-center gap-3">
-            <span className="font-semibold wrap-anywhere">{selected?.title ?? "ゲーム名を手入力"}</span>
-            <button className="shrink-0 text-sm text-indigo-700 py-2" type="button" onClick={() => select(null)}>
+            <span className="font-bold wrap-anywhere">{selected?.title ?? "ゲーム名を手入力"}</span>
+            <button className="shrink-0 text-link text-sm py-2" type="button" onClick={() => select(null)}>
               選び直す
             </button>
           </div>
           {manual ? (
-            <input
-              aria-label="ゲーム名"
-              name="title"
-              required
-              maxLength={100}
-              className={input}
-              placeholder="例：カタン"
-            />
+            <Input aria-label="ゲーム名" name="title" required maxLength={100} placeholder="例：カタン" />
           ) : (
-            <p className="text-sm text-slate-500">所有者　{selected?.ownerName}</p>
+            <p className="text-sm text-muted">所有者　{selected?.ownerName}</p>
           )}
         </div>
       ) : (
         <section>
           <h2 className="mb-3 font-bold">ゲーム一覧から選ぶ</h2>
-          <input
+          <Input
             type="search"
             aria-label="ゲーム一覧を検索"
-            className={input}
             placeholder="ゲーム名・所有者で検索"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -515,12 +497,12 @@ export function GameForm({
           ) : (
             <>
               {selection && <p>選択されたゲームは一覧にありません。</p>}
-              <ul className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+              <ul className="max-h-72 overflow-y-auto divide-y divide-line p-2">
                 {matches.map((game) => (
                   <li key={game.id}>
                     <button
                       type="button"
-                      className="w-full text-left flex items-center gap-3 p-2 hover:bg-indigo-50"
+                      className="w-full text-left flex items-center gap-3 p-2 hover:bg-tint"
                       onClick={() => select(game.id)}
                     >
                       {game.thumbnailUrl ? (
@@ -531,13 +513,13 @@ export function GameForm({
                           src={game.thumbnailUrl}
                         />
                       ) : (
-                        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-indigo-50" aria-hidden>
+                        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-tint" aria-hidden>
                           🎲
                         </span>
                       )}
                       <span className="min-w-0 wrap-anywhere">
                         <b>{game.title}</b>
-                        <span className="block text-sm text-slate-500">
+                        <span className="block text-sm text-muted">
                           {playersLabel(game)} · {game.ownerName}
                         </span>
                       </span>
@@ -548,7 +530,7 @@ export function GameForm({
               {!matches.length && <p className="py-3 text-sm">該当するゲームがありません</p>}
             </>
           )}
-          <button type="button" className="mt-3 text-sm text-indigo-700 py-2" onClick={() => select("")}>
+          <button type="button" className="mt-3 text-link text-sm py-2" onClick={() => select("")}>
             ＋ ゲーム名を手入力
           </button>
         </section>
@@ -557,7 +539,7 @@ export function GameForm({
         <>
           <Choice label="勝利条件" name="low" choices={["高い方が勝ち", "低い方が勝ち"]} />
           <Choice label="得点の公開" name="live" choices={["最後に公開", "常時公開"]} />
-          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">
+          <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-muted">
             <li>
               <b>最後に公開</b>では、発表まで自分の得点だけが見えます。
             </li>
@@ -567,15 +549,15 @@ export function GameForm({
             <li>どちらも発表後は全メンバーが対戦履歴で結果を見られます。</li>
           </ul>
           {error && <p role="alert">{error}</p>}
-          <button type="submit" disabled={busy} className={`${primary} w-full`}>
+          <Button variant="solid-fill" className="w-full" type="submit" disabled={busy}>
             {submitLabel}
-          </button>
+          </Button>
         </>
       )}
       {onCancel && (
-        <button type="button" className={`${secondary} w-full`} disabled={busy} onClick={onCancel}>
+        <Button variant="outline" className="w-full" type="button" disabled={busy} onClick={onCancel}>
           キャンセル
-        </button>
+        </Button>
       )}
     </form>
   );

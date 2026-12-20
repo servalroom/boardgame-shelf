@@ -5,6 +5,9 @@ import type { GameDetail, Tag } from "../../shared/types";
 import { addGameTag, deleteGame, errorMessage, getGame, listTags, removeGameTag } from "../api";
 import { useAuth } from "../auth-context";
 import { bgaUrl } from "../bga";
+import { Avatar } from "../components/Avatar";
+import { Button } from "../components/dads/Button";
+import { Input } from "../components/dads/Input";
 import { PhotoViewer } from "../components/PhotoViewer";
 import { playersLabel, playTimeLabel } from "../game-format";
 import { TableChoices } from "../scoreboard/Home";
@@ -55,7 +58,7 @@ export function GameDetailPage() {
   if (error) {
     return (
       <main className="mx-auto max-w-2xl p-4">
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       </main>
@@ -65,7 +68,7 @@ export function GameDetailPage() {
   if (game === undefined) {
     return (
       <main className="mx-auto max-w-2xl p-4">
-        <p className="text-gray-600">読み込み中...</p>
+        <p className="text-muted">読み込み中...</p>
       </main>
     );
   }
@@ -73,8 +76,8 @@ export function GameDetailPage() {
   if (game === null || !id) {
     return (
       <main className="mx-auto max-w-2xl p-4">
-        <p className="text-gray-600">ゲームが見つかりませんでした。</p>
-        <Link to="/" className="text-indigo-600 hover:underline">
+        <p className="text-muted">ゲームが見つかりませんでした。</p>
+        <Link to="/" className="text-link">
           一覧に戻る
         </Link>
       </main>
@@ -120,44 +123,44 @@ export function GameDetailPage() {
 
   return (
     <main className="mx-auto max-w-2xl p-4">
-      <Link to="/" className="text-sm text-indigo-600 hover:underline">
+      <Link to="/" className="text-sm text-link">
         ← 一覧に戻る
       </Link>
 
-      <h1 className="mt-2 text-2xl font-bold text-gray-900">{game.title}</h1>
-      <div className="my-3 flex flex-wrap gap-3 text-sm font-medium text-indigo-700">
+      <h1 className="mt-2 text-2xl font-bold text-ink">{game.title}</h1>
+      <div className="my-3 flex flex-wrap gap-3 text-sm font-medium text-action">
         {game.status === "available" && (
           <>
-            <button
+            <Button
+              variant="solid-fill"
               type="button"
-              className="rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white shadow-sm hover:bg-indigo-700"
               onClick={() => {
                 setChoosing(true);
                 dialog.current?.showModal();
               }}
             >
               このゲームで遊ぶ
-            </button>
+            </Button>
             <dialog
               ref={dialog}
               aria-label="遊ぶ卓を選ぶ"
               onClose={() => setChoosing(false)}
-              className="fixed inset-x-0 bottom-0 top-auto mx-auto w-full max-w-md rounded-t-2xl bg-white p-5 text-slate-900 backdrop:bg-slate-950/50 sm:inset-y-0 sm:my-auto sm:rounded-2xl"
+              className="fixed inset-x-0 bottom-0 top-auto mx-auto w-full max-w-md rounded-t-2xl bg-white p-5 text-ink backdrop:bg-slate-950/50 sm:inset-y-0 sm:my-auto sm:rounded-lg"
             >
               {choosing && <TableChoices game={game} />}
-              <button className="mt-3 w-full py-3 text-slate-600" type="button" onClick={() => dialog.current?.close()}>
+              <Button variant="outline" className="mt-3 w-full" type="button" onClick={() => dialog.current?.close()}>
                 キャンセル
-              </button>
+              </Button>
             </dialog>
           </>
         )}
-        <Link state={{ from: "game" }} className="py-3" to={`/score/results?game=${game.id}`}>
+        <Link state={{ from: "game" }} className="text-link py-3" to={`/score/results?game=${game.id}`}>
           このゲームの対戦履歴 →
         </Link>
       </div>
 
       {game.photos.length > 0 && (
-        <div className="mt-3 flex gap-2 overflow-x-auto">
+        <div className="mt-3 flex gap-2 overflow-x-auto p-2">
           {game.photos.map((photo, i) => (
             <button
               key={photo.id}
@@ -166,7 +169,7 @@ export function GameDetailPage() {
               aria-label={`${i + 1}枚目の写真を拡大表示`}
               className="block shrink-0"
             >
-              <img src={photo.url} alt="" className="h-32 w-32 rounded-lg border border-gray-200 object-cover" />
+              <img src={photo.url} alt="" className="h-32 w-32 rounded-lg border border-line object-cover" />
             </button>
           ))}
         </div>
@@ -176,7 +179,7 @@ export function GameDetailPage() {
         {game.tags.map((tag) => (
           <span
             key={tag.id}
-            className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700"
+            className="inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1 text-sm text-ink"
           >
             #{tag.name}
             <button
@@ -184,67 +187,64 @@ export function GameDetailPage() {
               onClick={() => handleRemoveTag(tag.id)}
               disabled={tagBusy}
               aria-label={`タグ「${tag.name}」を削除`}
-              className="text-gray-400 active:text-gray-700 disabled:opacity-50"
+              className="grid size-7 place-items-center text-muted active:text-ink disabled:opacity-50"
             >
               ×
             </button>
           </span>
         ))}
         <form onSubmit={handleAddTag} className="flex items-center gap-1">
-          <input
+          <Input
             list="tag-suggestions"
             value={tagInput}
             onChange={(e) => setTagInput(e.target.value)}
+            aria-label="タグを追加"
             placeholder="タグを追加"
             maxLength={30}
-            className="min-h-8 w-28 rounded-full border border-gray-300 px-3 text-sm"
+            className="w-36"
           />
           <datalist id="tag-suggestions">
             {availableTags.map((tag) => (
               <option key={tag.id} value={tag.name} />
             ))}
           </datalist>
-          <button
-            type="submit"
-            disabled={tagInput.trim().length === 0 || tagBusy}
-            className="min-h-8 rounded-full border border-gray-300 px-3 text-sm text-gray-700 active:bg-gray-100 disabled:opacity-50"
-          >
+          <Button variant="outline" type="submit" disabled={tagInput.trim().length === 0 || tagBusy}>
             追加
-          </button>
+          </Button>
         </form>
       </div>
       {tagError && (
-        <p role="alert" className="mt-1 text-sm text-red-600">
+        <p role="alert" className="mt-1 text-sm text-danger">
           {tagError}
         </p>
       )}
 
-      <dl className="mt-4 space-y-2 text-sm">
+      <dl className="mt-6 divide-y divide-line border-y border-line [&>div]:py-3 [&_dt]:font-bold [&_dd]:min-w-0 [&_dd]:wrap-anywhere">
         <div className="flex gap-2">
-          <dt className="w-20 text-gray-500">人数</dt>
-          <dd className="text-gray-900">{playersLabel(game)}</dd>
+          <dt className="w-24 shrink-0 text-ink">人数</dt>
+          <dd className="text-ink">{playersLabel(game)}</dd>
         </div>
         {time && (
           <div className="flex gap-2">
-            <dt className="w-20 text-gray-500">プレイ時間</dt>
-            <dd className="text-gray-900">{time}</dd>
+            <dt className="w-24 shrink-0 text-ink">プレイ時間</dt>
+            <dd className="text-ink">{time}</dd>
           </div>
         )}
         {game.note && (
           <div className="flex gap-2">
-            <dt className="w-20 shrink-0 text-gray-500">コメント</dt>
-            <dd className="whitespace-pre-wrap text-gray-900">{game.note}</dd>
+            <dt className="w-24 shrink-0 text-ink">コメント</dt>
+            <dd className="whitespace-pre-wrap text-ink">{game.note}</dd>
           </div>
         )}
         {game.bggId !== null && (
           <div className="flex gap-2">
-            <dt className="w-20 text-gray-500">BGG</dt>
-            <dd className="text-gray-900">
+            <dt className="w-24 shrink-0 text-ink">BGG</dt>
+            <dd className="text-ink">
               <a
                 href={`https://boardgamegeek.com/boardgame/${game.bggId}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-indigo-600 hover:underline"
+                className="text-link"
               >
                 #{game.bggId}
               </a>
@@ -253,48 +253,46 @@ export function GameDetailPage() {
         )}
         {game.bgaSlug !== null && (
           <div className="flex gap-2">
-            <dt className="w-20 text-gray-500">BGA</dt>
-            <dd className="text-gray-900">
-              <a
-                href={bgaUrl(game.bgaSlug)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-indigo-600 hover:underline"
-              >
+            <dt className="w-24 shrink-0 text-ink">BGA</dt>
+            <dd className="text-ink">
+              <a href={bgaUrl(game.bgaSlug)} target="_blank" rel="noopener noreferrer" className="text-link">
                 {game.bgaSlug}
               </a>
             </dd>
           </div>
         )}
         <div className="flex gap-2">
-          <dt className="w-20 text-gray-500">所有者</dt>
-          <dd className="text-gray-900">{game.ownerId === user?.id ? `自分(${game.ownerName})` : game.ownerName}</dd>
+          <dt className="w-24 shrink-0 text-ink">所有者</dt>
+          <dd className="flex min-w-0 items-center gap-1.5 text-ink">
+            <Avatar size="small" person={{ displayName: game.ownerName, avatarUrl: game.ownerAvatarUrl }} />
+            <span className="wrap-anywhere">
+              {game.ownerId === user?.id ? `自分(${game.ownerName})` : game.ownerName}
+            </span>
+          </dd>
         </div>
         {game.registeredByName && game.registeredById !== game.ownerId && (
           <div className="flex gap-2">
-            <dt className="w-20 text-gray-500">登録者</dt>
-            <dd className="text-gray-900">
+            <dt className="w-24 shrink-0 text-ink">登録者</dt>
+            <dd className="text-ink">
               {game.registeredById === user?.id ? `自分(${game.registeredByName})` : game.registeredByName}
             </dd>
           </div>
         )}
         {game.status === "retired" && (
           <div className="flex gap-2">
-            <dt className="w-20 text-gray-500">状態</dt>
-            <dd className="text-gray-900">整理済み</dd>
+            <dt className="w-24 shrink-0 text-ink">状態</dt>
+            <dd className="text-ink">整理済み</dd>
           </div>
         )}
       </dl>
 
       {canEdit && (
         <div className="mt-6 flex gap-2">
-          <Link
-            to={`/games/${game.id}/edit`}
-            className="flex min-h-12 flex-1 items-center justify-center rounded border border-gray-300 text-gray-700 active:bg-gray-100"
-          >
-            編集
-          </Link>
-          <button
+          <Button asChild variant="outline" className="flex-1">
+            <Link to={`/games/${game.id}/edit`}>編集</Link>
+          </Button>
+          <Button
+            variant="danger"
             type="button"
             onClick={() => {
               if (!window.confirm(`「${game.title}」を削除しますか？`)) {
@@ -305,14 +303,14 @@ export function GameDetailPage() {
                 .then(() => navigate("/"))
                 .catch((err: unknown) => setActionError(errorMessage(err, "削除に失敗しました")));
             }}
-            className="min-h-12 flex-1 rounded border border-red-300 text-red-600 active:bg-red-50"
+            className="flex-1"
           >
             削除
-          </button>
+          </Button>
         </div>
       )}
       {actionError && (
-        <p role="alert" className="mt-2 text-sm text-red-600">
+        <p role="alert" className="mt-2 text-sm text-danger">
           {actionError}
         </p>
       )}

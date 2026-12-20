@@ -7,7 +7,7 @@ React + Vite + TypeScriptのSPA。画面数とフォームの多さから、素�
 | パス | 内容 |
 | --- | --- |
 | `/login` | Discordログインボタンだけを置く |
-| `/` | 蔵書一覧。カードのグリッド。上部に絞り込み |
+| `/` | ゲーム一覧。絞り込み、件数、登録ボタン、写真付きカード |
 | `/games/:id` | 詳細。写真、人数、時間、コメント、所有者、タグ |
 | `/games/new`, `/games/:id/edit` | 登録と編集のフォーム |
 
@@ -29,9 +29,11 @@ React + Vite + TypeScriptのSPA。画面数とフォームの多さから、素�
 ## スタイリング(Tailwind CSS)
 
 - `@tailwindcss/vite`プラグインを使い、`src/client/index.css`で`@import "tailwindcss";`する(v4系の構成)
-- コンポーネント単位のCSSファイルは作らず、utility classで完結させる。繰り返しが目立つ場合は`@apply`ではなくコンポーネント分割で対応する
+- レイアウトはユーティリティクラスで指定し、ボタンとフォームは `src/client/components/dads/` の共通部品を使う。
 - モバイルファースト。ブレークポイントは基本Tailwindのデフォルト(`sm`/`md`/`lg`)をそのまま使う
-- カラーパレット、フォント等のデザイントークンのカスタマイズは今回は行わず、Tailwindのデフォルトテーマで進める
+- [デジタル庁デザインシステム](https://design.digital.go.jp/dads/) を参考に `@theme` で色と書体を定義する。Noto Sans JP は端末にある場合に優先し、外部フォントは取得しない。
+- [公式React版](https://github.com/digital-go-jp/design-system-example-components-react/tree/ce4f8ad575e48e58834ae292e9ad93ab2751a895) の Button、Slot、Input、Select、Textarea、Radio を移植。Tailwind v4 向けに色は公式トークン 2.1.0 から抜粋し、文字と角丸は標準ユーティリティに置き換えた。配布時も `public/dads-license.txt` に出典とMITライセンスを残す。
+- Button は主操作に `solid-fill`、副操作に `outline`、削除に独自の `danger` を指定。リンクをボタン表示する場合は `asChild` で Link を包む。文中リンクは `text-link`。無効化はネイティブの disabled を使い、既存の入力例は Input で引き続き表示する。
 
 ## 写真アップロード
 

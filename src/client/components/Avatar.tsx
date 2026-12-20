@@ -9,7 +9,7 @@ export function Avatar({
   person: Pick<User, "displayName" | "avatarUrl">;
 }) {
   const [failed, setFailed] = useState(false);
-  const style = `inline-flex ${size === "small" ? "size-5 text-xs" : size === "compact" ? "size-8" : "size-10"} shrink-0 items-center justify-center rounded-full bg-indigo-100 font-bold text-indigo-800`;
+  const style = `inline-flex ${size === "small" ? "size-5 text-xs" : size === "compact" ? "size-8" : "size-10"} shrink-0 items-center justify-center rounded-full bg-tint-strong font-bold text-action`;
   return person.avatarUrl && !failed ? (
     <img className={style} src={person.avatarUrl} alt="" onError={() => setFailed(true)} />
   ) : (

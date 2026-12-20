@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from "react-router";
 import type { Member } from "../../shared/types";
 import { createGame, deletePhoto, errorMessage, getGame, listMembers, updateGame, uploadGamePhoto } from "../api";
 import { useAuth } from "../auth-context";
+import { Button } from "../components/dads/Button";
+import { Select } from "../components/dads/Select";
+import { Textarea } from "../components/dads/Textarea";
 import { NumberField } from "../components/NumberField";
 import { EMPTY_PHOTO_VALUE, PhotoPicker, type PhotoPickerValue } from "../components/PhotoPicker";
 import { TextField } from "../components/TextField";
@@ -122,7 +125,7 @@ export function GameFormPage({ mode }: { mode: Mode }) {
   if (loading) {
     return (
       <main className="mx-auto max-w-lg p-4">
-        <p className="text-gray-600">読み込み中...</p>
+        <p className="text-muted">読み込み中...</p>
       </main>
     );
   }
@@ -130,8 +133,8 @@ export function GameFormPage({ mode }: { mode: Mode }) {
   if (notFound) {
     return (
       <main className="mx-auto max-w-lg p-4">
-        <p className="text-gray-600">ゲームが見つかりませんでした。</p>
-        <Link to="/" className="text-indigo-600 hover:underline">
+        <p className="text-muted">ゲームが見つかりませんでした。</p>
+        <Link to="/" className="text-action hover:underline">
           一覧に戻る
         </Link>
       </main>
@@ -140,16 +143,16 @@ export function GameFormPage({ mode }: { mode: Mode }) {
 
   return (
     <main className="mx-auto max-w-lg p-4 pb-8">
-      <Link to={mode === "edit" && id ? `/games/${id}` : "/"} className="text-sm text-indigo-600 active:underline">
+      <Link to={mode === "edit" && id ? `/games/${id}` : "/"} className="text-link text-sm">
         ← 戻る
       </Link>
 
-      <h1 className="mt-2 mb-4 text-xl font-bold text-gray-900">{mode === "edit" ? "ゲームを編集" : "ゲームを登録"}</h1>
+      <h1 className="mt-4 mb-6 text-2xl font-bold text-ink">{mode === "edit" ? "ゲームを編集" : "ゲームを登録"}</h1>
 
       <form onSubmit={handleSubmit}>
-        <fieldset disabled={submitting} className="space-y-4">
+        <fieldset disabled={submitting} className="space-y-6">
           <div>
-            <span className="block text-sm font-medium text-gray-700">写真</span>
+            <span className="block font-bold">写真</span>
             <div className="mt-1">
               <PhotoPicker value={photoValue} onChange={setPhotoValue} />
             </div>
@@ -164,26 +167,26 @@ export function GameFormPage({ mode }: { mode: Mode }) {
           />
 
           <div>
-            <label htmlFor="ownerId" className="block text-sm font-medium text-gray-700">
-              所有者<span className="text-red-600">*</span>
+            <label htmlFor="ownerId" className="block font-bold">
+              所有者<span className="ml-2 text-sm text-danger">必須</span>
             </label>
-            <select
+            <Select
               id="ownerId"
               required
               aria-required="true"
               value={form.ownerId}
               onChange={(e) => updateField("ownerId", e.target.value)}
-              className="mt-1 w-full rounded border border-gray-300 px-3 py-2.5 text-base"
+              className="mt-2"
             >
               {ownerOptions.map((member) => (
                 <option key={member.id} value={member.id}>
                   {member.id === user?.id ? `${member.displayName}(自分)` : member.displayName}
                 </option>
               ))}
-            </select>
-            <p className="mt-1 text-xs text-gray-500">他の人の持ち物を代理で登録するときは選び直してください</p>
+            </Select>
+            <p className="mt-1 text-sm text-muted">他の人の持ち物を代理で登録するときは選び直してください</p>
             {membersError && (
-              <p role="alert" className="mt-1 text-xs text-red-600">
+              <p role="alert" className="mt-1 text-sm text-danger">
                 {membersError}(自分のみ選択できます)
               </p>
             )}
@@ -239,30 +242,27 @@ export function GameFormPage({ mode }: { mode: Mode }) {
             helperText="ゲームページのURLを貼り付けてもIDだけ保存されます"
           />
           <div>
-            <label htmlFor="note" className="block text-sm font-medium text-gray-700">
+            <label htmlFor="note" className="block font-bold">
               コメント
             </label>
-            <textarea
+            <Textarea
               id="note"
               rows={3}
               value={form.note}
               onChange={(e) => updateField("note", e.target.value)}
-              className="mt-1 w-full rounded border border-gray-300 px-3 py-2.5 text-base"
+              className="mt-2"
             />
           </div>
 
           {error && (
-            <p role="alert" className="text-red-600">
+            <p role="alert" className="text-danger">
               {error}
             </p>
           )}
 
-          <button
-            type="submit"
-            className="min-h-12 w-full rounded bg-indigo-600 px-4 text-white active:bg-indigo-700 disabled:opacity-50"
-          >
+          <Button variant="solid-fill" className="w-full" type="submit">
             {submitting ? "保存中..." : "保存"}
-          </button>
+          </Button>
         </fieldset>
       </form>
     </main>

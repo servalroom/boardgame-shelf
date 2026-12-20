@@ -3,6 +3,9 @@ import { Link, useSearchParams } from "react-router";
 import type { Game } from "../../shared/types";
 import { errorMessage, listGames } from "../api";
 import { Avatar } from "../components/Avatar";
+import { Die } from "../components/Die";
+import { Button } from "../components/dads/Button";
+import { Input } from "../components/dads/Input";
 import { filterGames, type GameFilterCriteria, MAX_PLAYER_FILTER } from "../game-filter";
 import { playersLabel } from "../game-format";
 
@@ -29,8 +32,8 @@ function Owner({ game }: { game: Game }) {
 }
 
 function chipClass(active: boolean): string {
-  return `min-h-9 rounded-full border px-3 text-sm ${
-    active ? "border-indigo-600 bg-indigo-600 text-white" : "border-gray-300 text-gray-700"
+  return `min-h-10 rounded border text-sm ${
+    active ? "border-action bg-action font-bold text-white" : "border-outline text-ink hover:bg-tint"
   }`;
 }
 
@@ -96,107 +99,162 @@ export function GameListPage() {
     criteria.players !== null || criteria.keyword !== "" || criteria.ownerId !== null || criteria.tags.length > 0;
 
   return (
-    <main className="mx-auto max-w-4xl p-4 pb-24">
+    <main className="mx-auto max-w-4xl px-4 py-6 pb-16">
       <h1 className="sr-only">ゲーム一覧</h1>
 
-      <div className="mb-4 space-y-3">
-        <input
-          type="search"
-          value={criteria.keyword}
-          onChange={(e) => updateParam("q", e.target.value || null)}
-          placeholder="タイトル・コメントで検索"
-          aria-label="タイトル・コメントで検索"
-          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
-        />
-
-        <div className="flex flex-wrap gap-2">
-          {PLAYER_OPTIONS.map((n, i) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => togglePlayers(n)}
-              aria-pressed={criteria.players === n}
-              className={chipClass(criteria.players === n)}
-            >
-              {i === PLAYER_OPTIONS.length - 1 ? `${n}+` : n}
-            </button>
-          ))}
+      <div className="space-y-4 border-b border-line pb-5">
+        <div className="relative">
+          <svg
+            className="pointer-events-none absolute top-3 left-3 size-6 text-muted"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <Input
+            type="search"
+            value={criteria.keyword}
+            onChange={(e) => updateParam("q", e.target.value || null)}
+            placeholder="タイトル・コメントで検索"
+            aria-label="タイトル・コメントで検索"
+            className="pl-11"
+          />
         </div>
-
-        {owners.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {owners.map(([id, game]) => (
+        <fieldset
+          aria-labelledby="players-filter"
+          className="min-w-0 space-y-2 sm:flex sm:items-center sm:gap-4 sm:space-y-0"
+        >
+          <p id="players-filter" className="w-20 shrink-0 text-sm font-bold">
+            プレイ人数
+          </p>
+          <div className="grid grid-cols-4 gap-1 min-[360px]:grid-cols-8 sm:flex sm:gap-2">
+            {PLAYER_OPTIONS.map((n, i) => (
               <button
-                key={id}
+                key={n}
                 type="button"
-                onClick={() => toggleOwner(id)}
-                aria-pressed={criteria.ownerId === id}
-                className={`${chipClass(criteria.ownerId === id)} inline-flex max-w-full items-center gap-1.5`}
+                onClick={() => togglePlayers(n)}
+                aria-pressed={criteria.players === n}
+                aria-label={n === MAX_PLAYER_FILTER ? `${n}人以上` : `${n}人`}
+                className={`${chipClass(criteria.players === n)} px-0 sm:w-11`}
               >
-                <Owner game={game} />
+                {i === PLAYER_OPTIONS.length - 1 ? `${n}+` : n}
               </button>
             ))}
           </div>
+        </fieldset>
+        {owners.length > 0 && (
+          <fieldset
+            aria-labelledby="owner-filter"
+            className="min-w-0 space-y-2 sm:flex sm:items-start sm:gap-4 sm:space-y-0"
+          >
+            <p id="owner-filter" className="w-20 shrink-0 text-sm font-bold sm:py-2">
+              所有者
+            </p>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              {owners.map(([id, game]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => toggleOwner(id)}
+                  aria-pressed={criteria.ownerId === id}
+                  className={`${chipClass(criteria.ownerId === id)} inline-flex max-w-full items-center gap-1.5 px-3`}
+                >
+                  <Owner game={game} />
+                </button>
+              ))}
+            </div>
+          </fieldset>
         )}
 
         {tags.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {tags.map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => toggleTag(tag)}
-                aria-pressed={criteria.tags.includes(tag)}
-                className={chipClass(criteria.tags.includes(tag))}
-              >
-                #{tag}
-              </button>
-            ))}
-          </div>
+          <fieldset
+            aria-labelledby="tag-filter"
+            className="min-w-0 space-y-2 sm:flex sm:items-start sm:gap-4 sm:space-y-0"
+          >
+            <p id="tag-filter" className="w-20 shrink-0 text-sm font-bold sm:py-2">
+              タグ
+            </p>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              {tags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => toggleTag(tag)}
+                  aria-pressed={criteria.tags.includes(tag)}
+                  className={`${chipClass(criteria.tags.includes(tag))} px-3 wrap-anywhere`}
+                >
+                  #{tag}
+                </button>
+              ))}
+            </div>
+          </fieldset>
         )}
 
         {hasActiveFilter && (
           <button
             type="button"
             onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
-            className="text-sm text-indigo-600 underline"
+            className="text-link text-sm"
           >
             絞り込みを解除
           </button>
         )}
       </div>
 
+      <div className="my-4 flex flex-wrap items-center justify-between gap-2">
+        <p role="status" className="text-sm text-muted">
+          {games && (
+            <>
+              <b className="text-xl text-ink">{filtered.length}</b> 件{hasActiveFilter && ` / 全${games.length}件`}
+            </>
+          )}
+        </p>
+        <Button asChild variant="solid-fill">
+          <Link to="/games/new">
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+              <path d="M12 4v16M4 12h16" />
+            </svg>
+            ゲームを登録
+          </Link>
+        </Button>
+      </div>
       {error && (
-        <p role="alert" className="text-red-600">
+        <p role="alert" className="text-danger">
           {error}
         </p>
       )}
-      {!error && !games && <p className="text-gray-600">読み込み中...</p>}
-      {games && games.length === 0 && <p className="text-gray-600">まだゲームが登録されていません。</p>}
+      {!error && !games && <p className="text-muted">読み込み中...</p>}
+      {games && games.length === 0 && <p className="text-muted">まだゲームが登録されていません。</p>}
       {games && games.length > 0 && filtered.length === 0 && (
-        <p className="text-gray-600">条件に合うゲームがありません。</p>
+        <p className="text-muted">条件に合うゲームがありません。</p>
       )}
 
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
         {filtered.map((game) => (
           <li key={game.id}>
             <Link
               to={`/games/${game.id}`}
-              className="block overflow-hidden rounded-lg border border-gray-200 bg-white active:border-indigo-400"
+              className="group block h-full overflow-hidden rounded-lg border border-line bg-white hover:border-action active:border-action"
             >
-              <div className="aspect-square w-full bg-gray-100">
+              <div className="aspect-[4/3] w-full bg-surface">
                 {game.thumbnailUrl ? (
                   <img src={game.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-gray-300">
-                    <span className="text-3xl">🎲</span>
+                  <div className="flex h-full w-full items-center justify-center text-line">
+                    <Die className="size-10 -rotate-12" />
                   </div>
                 )}
               </div>
               <div className="p-3">
-                <p className="truncate font-semibold text-gray-900">{game.title}</p>
-                <p className="text-sm text-gray-600">{playersLabel(game)}</p>
-                <p className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">
+                <p className="line-clamp-2 font-bold text-action underline-offset-4 wrap-anywhere group-hover:underline">
+                  {game.title}
+                </p>
+                <p className="text-sm text-muted">{playersLabel(game)}</p>
+                <p className="mt-2 flex items-center gap-1.5 text-sm text-muted">
                   <Owner game={game} />
                 </p>
               </div>
@@ -204,24 +262,6 @@ export function GameListPage() {
           </li>
         ))}
       </ul>
-
-      <Link
-        to="/games/new"
-        aria-label="ゲームを登録"
-        className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-2xl text-white shadow-lg active:bg-indigo-700"
-      >
-        <svg
-          aria-hidden="true"
-          width="28"
-          height="28"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        >
-          <path d="M12 4v16M4 12h16" />
-        </svg>
-      </Link>
     </main>
   );
 }
