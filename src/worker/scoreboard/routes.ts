@@ -83,15 +83,17 @@ scoreboard.get("/results/:id", async (c) => {
     .first<string>("state");
   return state ? c.json(JSON.parse(state) as Match) : c.json({ error: "結果が見つかりません" }, 404);
 });
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 scoreboard.post("/rooms", async (c) => {
   const body = await c.req.json().catch(() => null);
-  const title = typeof body?.title === "string" ? body.title.trim() : "";
-  if (
-    !title ||
-    title.length > 100 ||
-    typeof (body.low ?? false) !== "boolean" ||
-    typeof (body.live ?? false) !== "boolean"
-  )
+  if (!isObject(body)) return c.json({ error: "入力が不正です" }, 400);
+  const title = typeof body.title === "string" ? body.title.trim() : "";
+  const low = body.low ?? false;
+  const live = body.live ?? false;
+  if (!title || title.length > 100 || typeof low !== "boolean" || typeof live !== "boolean")
     return c.json({ error: "タイトルは1〜100文字で、設定を確認してください" }, 400);
   const gameId = body.gameId ?? null;
   if (gameId !== null && (typeof gameId !== "string" || !(await getGameById(c.env.DB, gameId))))
@@ -103,8 +105,8 @@ scoreboard.post("/rooms", async (c) => {
     title,
     gameId,
     owner: profile(c.get("user")),
-    low: body.low ?? false,
-    live: body.live ?? false,
+    low,
+    live,
     players: [],
     endedAt: null,
   };
@@ -131,7 +133,7 @@ scoreboard.get("/rooms/:id/events", async (c) => {
 scoreboard.post("/rooms/:id", async (c) => {
   const user = c.get("user");
   const body = await c.req.json().catch(() => null);
-  if (!body || typeof body.type !== "string") return c.json({ error: "操作が不正です" }, 400);
+  if (!isObject(body) || typeof body.type !== "string") return c.json({ error: "操作が不正です" }, 400);
   const id = c.req.param("id");
   const db = c.env.DB;
   // 別の参加者による同時入力は再適用する。公開・削除等は表示した版と一致する時だけ許可。
