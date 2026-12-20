@@ -1,0 +1,271 @@
+.spectator {
+  --unit: min(1vw, 1.8dvh);
+  --name: max(1.25rem, calc(2.5 * var(--unit)));
+  --icon: max(2.5rem, calc(5 * var(--unit)));
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  border-top: 1dvh solid var(--color-action);
+  padding: 3.5dvh 4vw 4dvh;
+  font-weight: 700;
+  font-size: var(--name);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.spectator header {
+  display: flex;
+  align-items: center;
+  gap: 1.6vw;
+  padding-bottom: 2.5dvh;
+  border-bottom: 2px solid var(--color-line);
+  font-size: max(1rem, calc(0.68 * var(--name)));
+}
+.spectator header svg {
+  width: calc(1.3 * var(--icon));
+}
+.spectator h1 {
+  font-size: calc(var(--name) * 1.6);
+  line-height: 1.24;
+}
+.spectator h1.long-title {
+  font-size: 1.2em;
+}
+.display-rules {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  white-space: nowrap;
+}
+.display-body {
+  display: flex;
+  flex: 1;
+  gap: 5vw;
+  padding-top: 3.6dvh;
+}
+.display-body section {
+  width: 40%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: max(1rem, calc(0.8 * var(--name)));
+  border-radius: 1rem;
+  padding: 2vmin;
+  text-align: center;
+}
+.display-body section:only-child {
+  width: 100%;
+  flex: 1;
+}
+.display-progress {
+  background: var(--color-tint);
+  color: var(--color-action);
+  gap: 3dvh;
+}
+.display-progress h2 {
+  font-size: 1.14em;
+}
+.display-count {
+  font-size: 2em;
+  line-height: 1.2;
+}
+.display-count strong {
+  font-size: 2em;
+  letter-spacing: -0.04em;
+}
+.display-meter {
+  height: 1.5dvh;
+  margin: 2dvh auto;
+  width: 78%;
+  border-radius: 2rem;
+  overflow: hidden;
+  background: var(--color-key-200);
+}
+.display-progress aside {
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  font-size: max(1rem, 0.75em);
+  color: var(--color-ink);
+  text-align: left;
+}
+.display-progress aside svg {
+  background: white;
+  padding: 0.5em;
+  width: max(7rem, 11vw);
+  height: auto;
+  flex: none;
+}
+.display-progress aside:only-child {
+  flex-direction: column;
+  text-align: center;
+}
+.display-progress aside:only-child svg {
+  width: min(29vw, 47dvh);
+}
+.display-body ul {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+.display-body li {
+  display: flex;
+  gap: 1.4vw;
+  align-items: center;
+}
+.display-body li + li {
+  border-top: 1px solid var(--color-line);
+}
+.display-body li > :first-child,
+.display-champions > div > :first-child {
+  width: var(--icon);
+  height: var(--icon);
+  font-size: calc(0.48 * var(--icon));
+}
+.display-body li > :last-child {
+  font-size: 0.84em;
+  max-width: 55%;
+}
+
+.display-body b small {
+  font-size: 0.55em;
+}
+.display-winners {
+  background: #fff6d7;
+  border: 2px solid #e3ad26;
+  color: #683705;
+  gap: 2dvh;
+}
+.display-winners h2 {
+  font-size: 1.3em;
+}
+.display-champions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: 2dvh 1vw;
+  font-size: 1.16em;
+}
+.display-champions[data-count="1"] {
+  grid-template-columns: 1fr;
+  --icon: calc(var(--name) * 3.3);
+}
+.display-champions b {
+  font-size: 1.6em;
+}
+.display-champions[data-count="1"] b {
+  font-size: 2.9em;
+}
+.display-body li > b:last-child {
+  font-size: 1.34em;
+}
+.spectator .display-body b.long-score {
+  font-size: 1em;
+}
+.display-winners:only-child .display-champions:not([data-count="1"], [data-count="2"]) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.display-pagination {
+  font-size: max(1rem, 1.6vw);
+  text-align: center;
+  color: var(--color-muted);
+  padding-top: 1dvh;
+}
+.display-toolbar {
+  position: fixed;
+  bottom: 1.5dvh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 96vw;
+  font-size: 1rem;
+  padding: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  background: white;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  box-shadow: 0 3px 15px #0002;
+}
+.display-toolbar[data-visible="false"]:not(:has(:focus-visible)) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (orientation: portrait), (max-width: 700px) {
+  .spectator {
+    --name: max(1.15rem, 3.8vw);
+    --icon: max(2.4rem, 7.8vw);
+  }
+  .display-rules {
+    flex-direction: column;
+    align-items: end;
+  }
+  .display-body {
+    flex-direction: column;
+    gap: 1.5dvh;
+    padding-top: 2.5dvh;
+  }
+  .display-body section {
+    width: 100%;
+    min-height: 28dvh;
+  }
+  .display-body .display-progress {
+    flex-direction: row;
+    gap: 2vw;
+  }
+  .display-progress aside {
+    flex-direction: column;
+    text-align: center;
+    max-width: 35%;
+  }
+  .display-progress aside svg {
+    width: max(6rem, 20vw);
+  }
+  .display-progress aside:only-child {
+    max-width: 100%;
+  }
+  .display-progress aside:only-child svg {
+    width: 36vw;
+  }
+  .display-progress aside small {
+    display: none;
+  }
+  .display-meter {
+    margin: 1dvh auto;
+    height: 1dvh;
+  }
+  .display-count {
+    font-size: 1.45em;
+  }
+  .display-champions[data-count="1"] {
+    --icon: calc(var(--name) * 2.4);
+  }
+  .display-champions[data-count="1"] b {
+    font-size: 2em;
+  }
+  .display-champions:is([data-count="3"], [data-count="4"]) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    font-size: 1em;
+  }
+  .display-body li {
+    gap: 2vw;
+    padding-block: 0.4dvh;
+  }
+}
+@media (max-width: 560px) {
+  .spectator header {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .display-rules {
+    flex-direction: row;
+    margin: 0;
+    gap: 0.6rem;
+  }
+}

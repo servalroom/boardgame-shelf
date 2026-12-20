@@ -5,6 +5,7 @@ import { GameListPage } from "./routes/GameListPage";
 import { Layout } from "./routes/Layout";
 import { LoginPage } from "./routes/LoginPage";
 import { RequireAuth } from "./routes/RequireAuth";
+import { DisplayPage } from "./scoreboard/Display";
 import { History, NewRoom, ScoreHome } from "./scoreboard/Home";
 import { ResultPage, RoomPage } from "./scoreboard/Room";
 
@@ -13,6 +14,7 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
+        <Route path="/score/rooms/:id/display" element={<DisplayPage />} />
         <Route element={<Layout />}>
           <Route path="/" element={<GameListPage />} />
           <Route path="/score" element={<ScoreHome />} />
