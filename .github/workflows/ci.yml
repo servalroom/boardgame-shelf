@@ -5,17 +5,21 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7.0.1
         with:
-          node-version: 24
-          cache: npm
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          version: "2026.12.14"
+          sha256: 84f22ab67d913ff12e98d6275c0a5aa4d11bcfa6cd2e55deda364982575c336a
+          cache: false
+          install_args: --locked
       - run: npm ci
-      - run: npm run check
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
+      - run: mise run ci
