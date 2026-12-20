@@ -21,7 +21,7 @@ Discord側とのやり取り(トークン交換、guilds/membersの呼び出し)
 npm test
 ```
 
-`vitest.config.ts` で `wrangler.configPath` に `wrangler.example.jsonc` を指定する。CIとローカルのテストで同じテンプレートを直接読むため、テスト用のコピーは不要。
+テストは Git 管理下の `wrangler.jsonc` を直接読む。`vitest.config.ts` の Miniflare bindings でテスト用の値を渡すため、ローカルの `.dev.vars` は不要。
 
 ## 手動検証(実装時に整備)
 
@@ -29,7 +29,6 @@ npm test
 
 ```bash
 mise run setup
-cp -n wrangler.example.jsonc wrangler.jsonc
 mise run dev  # ローカルD1を更新し、ビルド済みクライアントとAPIを起動
 ```
 

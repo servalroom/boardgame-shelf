@@ -2,24 +2,16 @@
 
 ## 環境変数とバインディング
 
-`wrangler.jsonc`には次のバインディングと変数を持たせる。
+Git 管理する `wrangler.jsonc` には D1・R2 のバインディング、Discord の Client ID と公開鍵を記載する。実際のシークレット値は記載しない。
 
-```jsonc
-{
-  "d1_databases": [{ "binding": "DB", "database_name": "boardgame-shelf", "database_id": "..." }],
-  "r2_buckets":   [{ "binding": "BUCKET", "bucket_name": "boardgame-shelf-photos" }],
-  "vars": {
-    "DISCORD_CLIENT_ID": "...",
-    "DISCORD_GUILD_ID": "...",
-    "ADMIN_DISCORD_IDS": "111...,222...",
-    "DISCORD_PUBLIC_KEY": "..."
-  }
-}
-```
+| 設定 | 保存先 | 用途 |
+| --- | --- | --- |
+| `CF_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN` | GitHub Actions Secrets | Wrangler の CI 認証と対象アカウントの指定 |
+| `DISCORD_ALLOWED_GUILD_ID` | GitHub Actions Secrets → Workers Secrets | ログインとコマンドを許可するサーバー |
+| `DISCORD_ADMIN_IDS` | GitHub Actions Secrets → Workers Secrets | 初回ログイン時の管理者判定。複数の場合はカンマ区切り |
+| `DISCORD_CLIENT_SECRET` | Workers Secrets | Discord OAuth2。更新時は `wrangler secret put DISCORD_CLIENT_SECRET` を使う |
 
-`DISCORD_CLIENT_SECRET`(`.agents/auth.md`参照)は`wrangler secret put`で登録し、`vars`には置かない。
-
-`wrangler.jsonc` は Git 管理外。ローカル起動の初回だけ `cp -n wrangler.example.jsonc wrangler.jsonc` で作り、ID を設定する。既存ファイルは上書きしない。テストはテンプレートを直接読み、デプロイ時だけ GitHub Actions の repository variables でプレースホルダーを置き換える。
+ローカルでは Discord 用の3項目を Git 管理外の `.dev.vars` に設定する。テストだけなら設定不要。コマンド登録スクリプト用の `DISCORD_GUILD_ID` には、Worker の `DISCORD_ALLOWED_GUILD_ID` と同じ値を指定する。
 
 ## `run_worker_first`の必要性
 
@@ -46,9 +38,8 @@ GitHub Actionsは`ci.yml`と`deploy.yml`の2ワークフローに分かれる。
 `deploy.yml`の手順:
 
 1. `npm run build`でクライアントをビルド
-2. `wrangler.example.jsonc`のプレースホルダーをrepository variablesで置き換えて`wrangler.jsonc`を生成
-3. `wrangler d1 migrations apply boardgame-shelf --remote`でD1マイグレーションを適用
-4. `wrangler deploy`
+2. `wrangler d1 migrations apply boardgame-shelf --remote`でD1マイグレーションを適用
+3. `wrangler deploy --secrets-file /dev/stdin` で2つの Discord ID を JSON で渡し、コードと同時に反映する。既存の `DISCORD_CLIENT_SECRET` は引き継ぐ。
 
 マイグレーション適用を`wrangler deploy`より必ず先に実行する。新しい列を前提にしたコードが先にデプロイされると、マイグレーション未適用の本番D1に対してエラーになるため。
 

@@ -8,7 +8,7 @@
 1. `GET /auth/login`: `state`とPKCEの`code_verifier`を生成し、HttpOnly Cookieに保存してDiscordの認可画面へリダイレクトする
 2. `GET /auth/callback`: Cookieの`state`とクエリの`state`を突き合わせ、一致しなければ拒否する
 3. 認可コードを`code_verifier`とともにトークンエンドポイントへ送り、アクセストークンを得る
-4. そのトークンで`GET /users/@me/guilds/{DISCORD_GUILD_ID}/member`を呼び、404ならサーバー未参加としてログインを拒否する
+4. そのトークンで`GET /users/@me/guilds/{DISCORD_ALLOWED_GUILD_ID}/member`を呼び、404ならサーバー未参加としてログインを拒否する
 5. `users`テーブルへupsertする。DiscordのユーザーIDが主キーになる
 6. セッションを発行してCookieに載せ、トップページへリダイレクトする
 
@@ -47,8 +47,8 @@ CSRF対策はSameSite=Laxに加えて、更新系リクエスト(POST/PATCH/DELE
 - **member**：ログインできる全員。閲覧は全件、作成は自由、更新と削除は自分が所有者または登録者になっているゲームのみ
 - **admin**：加えて他人の登録も更新や削除ができる。荒れた投稿の後始末と、退会者の登録の整理に使う
 
-初期の管理者は、環境変数`ADMIN_DISCORD_IDS`(カンマ区切り)で指定する。
-初回ログイン時の`users`行作成時にのみ`role`へ反映され、以後のログインでは上書きしない(`ADMIN_DISCORD_IDS`を後から変更しても、既存ユーザーの`role`には影響しない)。
+初期の管理者は、環境変数`DISCORD_ADMIN_IDS`(カンマ区切り)で指定する。
+初回ログイン時の`users`行作成時にのみ`role`へ反映され、以後のログインでは上書きしない(`DISCORD_ADMIN_IDS`を後から変更しても、既存ユーザーの`role`には影響しない)。
 以後の昇格や降格は管理者がD1を直接操作する想定で、管理UIは用意しない。
 
 認可チェックは各APIハンドラでリクエストごとに行う。

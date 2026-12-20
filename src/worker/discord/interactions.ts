@@ -131,7 +131,7 @@ export async function handleDiscordInteraction(c: AppContext) {
   }
 
   if (interaction.type === INTERACTION_TYPE_APPLICATION_COMMAND) {
-    if (interaction.guild_id !== c.env.DISCORD_GUILD_ID) {
+    if (!interaction.guild_id || interaction.guild_id !== c.env.DISCORD_ALLOWED_GUILD_ID) {
       return c.json({ error: "forbidden" }, 403);
     }
     if (interaction.data?.name !== "shelf") {

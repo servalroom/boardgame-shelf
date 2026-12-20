@@ -62,7 +62,7 @@ export async function callback(c: AppContext) {
       codeVerifier: saved.codeVerifier,
     });
 
-    const isMember = await isGuildMember(accessToken, c.env.DISCORD_GUILD_ID);
+    const isMember = await isGuildMember(accessToken, c.env.DISCORD_ALLOWED_GUILD_ID);
     if (!isMember) {
       return c.json({ error: "not a guild member" }, 403);
     }
@@ -75,7 +75,7 @@ export async function callback(c: AppContext) {
     throw err;
   }
 
-  const adminIds = c.env.ADMIN_DISCORD_IDS.split(",")
+  const adminIds = c.env.DISCORD_ADMIN_IDS.split(",")
     .map((id) => id.trim())
     .filter(Boolean);
   const now = Math.floor(Date.now() / 1000);

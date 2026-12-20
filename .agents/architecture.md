@@ -76,7 +76,7 @@ src/
     types.ts                 server/client共通のAPI型
     constants.ts              server/client共通の定数(写真の上限など)
     authz.ts                  server/client共通の認可ロジック(canEditGame)
-wrangler.example.jsonc    wrangler.jsonc(git管理外)のテンプレート
+wrangler.jsonc            開発・テスト・本番で共通のWorker設定
 package.json
 tsconfig.json / tsconfig.worker.json
 biome.json
