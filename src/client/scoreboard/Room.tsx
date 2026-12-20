@@ -14,7 +14,7 @@ import type { User } from "../../shared/types";
 import { useAuth } from "../auth-context";
 import { Avatar } from "../components/Avatar";
 import { api, card, dateLabel, Frame, GameForm, input, primary, roomLabel, secondary, useData } from "./Home";
-import { scoreTotal } from "./score-expression";
+import { calculateScore } from "./score-calculator";
 import { useRoom } from "./useRoom";
 
 function Rename({ room, act, busy }: Pick<Controls, "room" | "act" | "busy">) {
@@ -229,7 +229,8 @@ type Controls = { room: Room; user: User; act: (a: Action) => Promise<void>; bus
 function ScoreInput({ room, user, busy, act }: Controls) {
   const me = room.players.find((p) => p.id === user.id);
   const field = useRef<HTMLInputElement>(null);
-  const [value, setValue] = useState(me?.points == null ? "" : String(me.points / 100));
+  const [value, setValue] = useState("");
+  const [totals, setTotals] = useState<number[]>(() => (me?.points == null ? [] : [me.points]));
   if (!me)
     return (
       <div className={card}>
@@ -253,20 +254,20 @@ function ScoreInput({ room, user, busy, act }: Controls) {
         </button>
       </div>
     );
-  const total = scoreTotal(value);
-  function insertOperator(operator: string) {
-    const el = field.current;
-    if (!el) return;
-    el.focus();
-    el.setRangeText(operator, el.selectionStart ?? value.length, el.selectionEnd ?? value.length, "end");
-    setValue(el.value);
+  const total = totals.at(-1) ?? null;
+  const { add, subtract, save, invalid } = calculateScore(total, value);
+  function apply(next: number | null) {
+    if (next === null) return;
+    setTotals([...totals, next]);
+    setValue("");
+    field.current?.focus();
   }
   return (
     <form
       className={card}
       onSubmit={(e) => {
         e.preventDefault();
-        if (total !== null && !busy) act({ type: "score", value: total });
+        if (save !== null && !busy) act({ type: "score", value: String(save / 100) });
       }}
     >
       <label className="flex items-center gap-3 font-semibold" htmlFor="score">
@@ -280,40 +281,67 @@ function ScoreInput({ room, user, busy, act }: Controls) {
           className={input}
           inputMode="decimal"
           autoComplete="off"
-          placeholder="例：10+5-2"
+          placeholder="点数"
+          disabled={busy}
           id="score"
           value={value}
           onChange={(e) => setValue(e.target.value)}
         />
-        <button type="submit" className={`${primary} shrink-0`} disabled={total === null || busy}>
+        {(
+          [
+            ["＋", "足し算", add],
+            ["−", "引き算", subtract],
+          ] as const
+        ).map(([symbol, label, next]) => (
+          <button
+            type="button"
+            className={`${secondary} min-w-12 text-xl`}
+            key={label}
+            aria-label={label}
+            disabled={busy || next === null}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => apply(next)}
+          >
+            {symbol}
+          </button>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <output htmlFor="score" className="min-w-0 text-lg font-semibold text-indigo-700 wrap-anywhere">
+          {total === null && save !== null ? "入力値" : "合計"} {(total ?? save ?? 0) / 100} 点
+        </output>
+        <button type="submit" className={`${primary} shrink-0`} disabled={save === null || busy}>
           {room.live ? "保存" : "確定"}
         </button>
       </div>
-      <div className="mt-2 flex items-center gap-2">
-        {["+", "-"].map((op) => (
+      {total !== null && (
+        <div className="flex gap-5 text-sm text-slate-600">
+          {totals.length > 1 && (
+            <button type="button" disabled={busy} className="py-3" onClick={() => setTotals(totals.slice(0, -1))}>
+              ひとつ戻す
+            </button>
+          )}
           <button
             type="button"
-            className={`${secondary} min-w-12`}
-            key={op}
-            aria-label={op === "+" ? "足し算" : "引き算"}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insertOperator(op)}
+            disabled={busy}
+            className="py-3"
+            onClick={() => {
+              setTotals([]);
+              setValue("");
+              field.current?.focus();
+            }}
           >
-            {op === "+" ? "＋" : "−"}
+            クリア
           </button>
-        ))}
-        <output htmlFor="score" className="ml-auto text-right font-semibold text-indigo-700 wrap-anywhere">
-          {total !== null && `合計 ${total} 点`}
-        </output>
-      </div>
+        </div>
+      )}
       <p id="score-help" className="mt-2 text-xs leading-5 text-slate-500">
-        {value && total === null
-          ? /[+＋−－-]\s*$/.test(value)
-            ? "続けて数字を入力してください"
-            : "数字と＋・−で入力してください。整数12桁、小数2桁までです。"
-          : room.live
-            ? "保存すると合計点が全員に表示されます"
-            : "発表まで自分だけに見えます"}
+        {invalid
+          ? "整数12桁、小数2桁以内で点数を入力してください。"
+          : value.trim() && total !== null
+            ? "＋で合計に足すか、−で合計から引いてください。"
+            : "点数を入力して＋で足し、−で引きます。"}
+        {room.live ? "保存すると合計点が全員に表示されます。" : "発表まで自分だけに見えます。"}
       </p>
     </form>
   );
@@ -373,11 +401,11 @@ function InProgress(props: Controls) {
   const manage = canManage(room, user);
   const waiting = room.players.filter((p) => !p.ready);
   const ready = room.players.length > 0 && !waiting.length;
-  const playing = room.players.some((p) => p.id === user.id);
+  const playing = room.players.find((p) => p.id === user.id);
   const advance = canAdvance(room, user);
   return (
     <>
-      <ScoreInput key={String(playing)} {...props} />
+      <ScoreInput key={playing ? (room.live ? (playing.points ?? "empty") : "private") : "spectator"} {...props} />
       <section className={card}>
         <h2 className="font-bold">
           入力済み　{room.players.length - waiting.length} / {room.players.length} 人
