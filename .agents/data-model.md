@@ -4,7 +4,7 @@ D1(SQLite互換)のテーブル定義。
 時刻はUNIXエポック秒のINTEGERで統一する。
 
 マイグレーションは `mise exec -- npm exec -- cf d1 migrations create <name>` で作成し、`migrations/NNNN_<name>.sql` に置く。
-以下は`0001_init.sql`から`0003_add_bga_slug.sql`までの全マイグレーション適用後の最終スキーマである。
+以下は `0005_drop_tag_tables.sql` 適用後のゲーム管理・認証用スキーマである。スコアボードのテーブルは `0004_scoreboard.sql` を参照。
 `registered_by_id`は`0002`、`bga_slug`は`0003`で追加した列であり、`0001_init.sql`自体にはこの2列は無い。
 
 ```sql
@@ -64,21 +64,6 @@ CREATE TABLE game_photos (
   created_at   INTEGER NOT NULL
 );
 CREATE INDEX idx_photos_game ON game_photos(game_id, sort_order);
-
--- タグ（旧Workerとの互換性のため残す。現行アプリからは読み書きしない）
-CREATE TABLE tags (
-  id         TEXT PRIMARY KEY,       -- UUID v4
-  name       TEXT NOT NULL UNIQUE,
-  created_at INTEGER NOT NULL
-);
-
--- ゲームとタグの中間テーブル
-CREATE TABLE game_tags (
-  game_id TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
-  tag_id  TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
-  PRIMARY KEY (game_id, tag_id)
-);
-CREATE INDEX idx_game_tags_tag ON game_tags(tag_id);
 ```
 
 ## 設計判断
