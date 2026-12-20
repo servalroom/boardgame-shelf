@@ -2,7 +2,7 @@
 
 ## 自動テスト
 
-`@cloudflare/vitest-pool-workers`を使い、Miniflare上でD1/R2バインディングを実際に動かした状態でテストする(モックではなく、Workers環境そのものに近い形で検証する)。vitest 4.1以上が必要。
+`@cloudflare/vitest-plugin`を使い、Miniflare上でD1/R2バインディングを実際に動かした状態でテストする(モックではなく、Workers環境そのものに近い形で検証する)。vitest 5が必要。
 
 対象は主にサーバー側の純粋ロジックと、DB/R2を絡めた統合的な挙動。
 
@@ -28,8 +28,8 @@ npm test
 ### 1. ビルドと起動
 
 ```bash
-npm install
-npm run dev:worker   # vite build && wrangler dev。ビルド済みクライアント+APIを1プロセスで配信
+mise run setup
+mise run dev  # ローカルD1を更新し、ビルド済みクライアントとAPIを起動
 ```
 
 クライアント側のみHMRしながら見た目を素早く確認したい場合は`npm run dev`(`vite`のみ)を使うが、`/api/*`等へのプロキシは無いためログインを伴う画面は動かない(`.agents/architecture.md`参照)。

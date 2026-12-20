@@ -41,7 +41,7 @@ src/
     context.ts              AppContext型(Bindings + Variables)
     authz.ts                canEditGame の再エクスポートと findGameOrNull
     test-helpers.ts         テスト用共通ヘルパー(createUser/authedFetch)
-    test-setup.ts           vitest-pool-workers用のD1マイグレーション適用
+    test-setup.ts           vitest-plugin用のD1マイグレーション適用
     auth/
       discord.ts             OAuth2 (login/callback/PKCE)、Discord API呼び出し
       session.ts              セッションとOAuth stateのCookie操作
@@ -93,10 +93,10 @@ biome.json
 | データベース | D1 |
 | 画像ストレージ | R2 |
 | フロントエンド | React + Vite(SPA) + Tailwind CSS |
-| ルーティング(SPA内) | React Router v7、Library Mode(SSRを使わないSPAなので、v7のFramework Modeは採用しない) |
+| ルーティング(SPA内) | React Router v8、Library Mode(SSRを使わないSPAなので、Framework Modeは採用しない) |
 | デプロイ | Wrangler(手動 or GitHub Actions。詳細は`.agents/operations.md`) |
 | フォーマッタ/リンタ | Biome v2系(2スペース、行幅120、ダブルクォート) |
-| テスト | vitest(4.1以上) + `@cloudflare/vitest-pool-workers`(Workers環境をMiniflareでエミュレートし、D1/R2バインディングに対して実行。詳細は`.agents/testing.md`) |
+| テスト | vitest 5 + `@cloudflare/vitest-plugin`(Workers環境をMiniflareでエミュレートし、D1/R2バインディングに対して実行。詳細は`.agents/testing.md`) |
 | パッケージマネージャ | npm |
 
 - クライアントは `vite build` で静的アセットを出力し、`wrangler.jsonc` の `assets` にディレクトリを指定する

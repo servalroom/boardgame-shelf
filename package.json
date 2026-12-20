@@ -5,34 +5,31 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "db:local": "wrangler d1 migrations apply DB --local",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.worker.json",
     "check": "biome check .",
     "test": "node scripts/ensure-wrangler-config.mjs && vitest run",
-    "predev:worker": "node scripts/ensure-wrangler-config.mjs",
-    "dev:worker": "vite build && wrangler dev"
+    "dev:worker": "node scripts/ensure-wrangler-config.mjs && vite build && wrangler dev"
   },
   "dependencies": {
-    "hono": "^4.0.0",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "react-router": "^7.18.2"
+    "hono": "5.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.5"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.0.0",
-    "@cloudflare/vitest-pool-workers": "^0.20.0",
-    "@cloudflare/workers-types": "^5.0.0",
-    "@tailwindcss/vite": "^4.0.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^6.0.0",
-    "tailwindcss": "^4.0.0",
-    "typescript": "^7.0.0",
-    "vite": "^8.0.0",
-    "vitest": "^4.1.0",
-    "wrangler": "^4.0.0"
-  },
-  "overrides": {
-    "nanoid": "^3.3.17"
+    "@biomejs/biome": "2.6.11",
+    "@cloudflare/vitest-plugin": "1.13.0",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
   }
 }
