@@ -38,7 +38,7 @@ Discord OAuth2は別オリジンを経由するフルページ遷移になるた
 `__Host-`プレフィックスは、Secure属性必須、Domain属性禁止、Path=/必須という制約を伴う。
 `cf dev`のhttp://localhost環境ではこの制約によりCookieが保存されない可能性があるため、dev環境では`Secure`を外した別名Cookieにフォールバックする。
 
-CSRF対策はSameSite=Laxに加えて、更新系リクエスト(POST/PATCH/DELETE)で`Origin`ヘッダが自サイトと一致することを確認する。
+CSRF対策はSameSite=Laxに加えて、更新系リクエスト(POST/PUT/PATCH/DELETE)で`Origin`ヘッダが自サイトと一致することを確認する。
 
 ## 権限
 

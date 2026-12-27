@@ -3,7 +3,7 @@ import { requireAuth, requireSameOrigin, type Variables } from "./auth/middlewar
 import { callback, login, logout } from "./auth/routes";
 import { handleDiscordInteraction } from "./discord/interactions";
 import type { Bindings } from "./env";
-import { createGame, deleteGame, getGame, listGames, listUsers, patchGame } from "./routes/games";
+import { createGame, deleteGame, getGame, listGames, listUsers, patchGame, updatePlayed } from "./routes/games";
 import { serveImage } from "./routes/img";
 import { me } from "./routes/me";
 import { deletePhoto, uploadGamePhoto } from "./routes/photos";
@@ -30,6 +30,8 @@ app.get("/api/users", requireAuth, listUsers);
 app.get("/api/games", requireAuth, listGames);
 app.post("/api/games", requireAuth, requireSameOrigin, createGame);
 app.get("/api/games/:id", requireAuth, getGame);
+app.put("/api/games/:id/played", requireAuth, requireSameOrigin, updatePlayed);
+app.delete("/api/games/:id/played", requireAuth, requireSameOrigin, updatePlayed);
 app.patch("/api/games/:id", requireAuth, requireSameOrigin, patchGame);
 app.delete("/api/games/:id", requireAuth, requireSameOrigin, deleteGame);
 

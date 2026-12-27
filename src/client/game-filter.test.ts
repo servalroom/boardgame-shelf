@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { Game } from "../shared/types";
+import type { GameListItem } from "../shared/types";
 import { EMPTY_FILTER, filterGames, MAX_PLAYER_FILTER } from "./game-filter";
 
-function makeGame(overrides: Partial<Game> = {}): Game {
+function makeGame(overrides: Partial<GameListItem> = {}): GameListItem {
   return {
     id: "game-1",
+    playedByMe: false,
     ownerId: "owner-1",
     ownerAvatarUrl: null,
     ownerName: "オーナー",
@@ -72,12 +73,22 @@ describe("filterGames", () => {
     expect(filterGames(games, { ...EMPTY_FILTER, ownerId: "owner-2" })).toHaveLength(1);
   });
 
+  it("filters by my experience alongside other criteria", () => {
+    const played = makeGame({ playedByMe: true });
+    const unplayed = makeGame({ id: "other" });
+    const games = [played, unplayed, makeGame({ id: "third", playedByMe: true, ownerId: "other" })];
+    const criteria = { ...EMPTY_FILTER, ownerId: "owner-1", players: 4, keyword: "カタン" };
+    expect(filterGames(games, { ...criteria, played: true })).toEqual([played]);
+    expect(filterGames(games, { ...criteria, played: false })).toEqual([unplayed]);
+    expect(filterGames(games, criteria)).toEqual([played, unplayed]);
+  });
+
   it("combines multiple criteria", () => {
     const games = [
       makeGame({ id: "a", minPlayers: 2, maxPlayers: 4, ownerId: "owner-1", title: "カタン" }),
       makeGame({ id: "b", minPlayers: 2, maxPlayers: 4, ownerId: "owner-2", title: "カタン" }),
     ];
-    const result = filterGames(games, { players: 3, keyword: "カタン", ownerId: "owner-1" });
+    const result = filterGames(games, { ...EMPTY_FILTER, players: 3, keyword: "カタン", ownerId: "owner-1" });
     expect(result.map((g) => g.id)).toEqual(["a"]);
   });
 });
