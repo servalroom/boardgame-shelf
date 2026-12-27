@@ -2,10 +2,13 @@ import type { CreateGameRequest, GameStatus, UpdateGameRequest } from "../../sha
 import { canEditGame, findGameOrNull } from "../authz";
 import type { AppContext } from "../context";
 import {
+  getPlayExperience,
   insertGame,
   listActiveGames,
   listMembers,
   listPhotosByGameId,
+  playedGameIds,
+  setPlayed,
   softDeleteGame,
   updateGame,
   userExists,
@@ -136,9 +139,9 @@ function parseUpdateGameRequest(body: unknown): UpdateGameRequest | null {
 }
 
 export async function listGames(c: AppContext) {
-  const games = await listActiveGames(c.env.DB);
+  const [games, played] = await Promise.all([listActiveGames(c.env.DB), playedGameIds(c.env.DB, c.get("user").id)]);
   // 更新前から開いている一覧は tagNames を配列として参照する。
-  return c.json(games.map((game) => ({ ...game, tagNames: [] })));
+  return c.json(games.map((game) => ({ ...game, playedByMe: played.has(game.id), tagNames: [] })));
 }
 
 export async function listUsers(c: AppContext) {
@@ -173,9 +176,20 @@ export async function getGame(c: AppContext) {
   if (!game) {
     return c.json({ error: "not found" }, 404);
   }
-  const photos = await listPhotosByGameId(c.env.DB, game.id);
+  const [photos, experience] = await Promise.all([
+    listPhotosByGameId(c.env.DB, game.id),
+    getPlayExperience(c.env.DB, game.id, c.get("user").id),
+  ]);
   // 旧版の詳細画面が tags.map() を呼ぶため、互換用に空配列を返す。
-  return c.json({ ...game, photos, tags: [], tagNames: [] });
+  return c.json({ ...game, ...experience, photos, tags: [], tagNames: [] });
+}
+
+export async function updatePlayed(c: AppContext) {
+  const game = await findGameOrNull(c);
+  if (!game) return c.json({ error: "not found" }, 404);
+  const userId = c.get("user").id;
+  await setPlayed(c.env.DB, game.id, userId, c.req.method === "PUT");
+  return c.json(await getPlayExperience(c.env.DB, game.id, userId));
 }
 
 export async function patchGame(c: AppContext) {

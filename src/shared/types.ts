@@ -49,9 +49,17 @@ export type GamePhoto = {
   createdAt: number;
 };
 
-export type GameDetail = Game & {
-  photos: GamePhoto[];
+export type GameListItem = Game & { playedByMe: boolean };
+
+export type PlayExperience = {
+  playedByMe: boolean;
+  playedMembers: Pick<User, "id" | "displayName" | "avatarUrl">[];
 };
+
+export type GameDetail = Game &
+  PlayExperience & {
+    photos: GamePhoto[];
+  };
 
 export type CreateGameRequest = {
   title: string;

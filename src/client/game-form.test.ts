@@ -33,6 +33,8 @@ function makeGame(overrides: Partial<GameDetail> = {}): GameDetail {
     createdAt: 0,
     updatedAt: 0,
     photos: [],
+    playedByMe: false,
+    playedMembers: [],
     ...overrides,
   };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
-import type { Game } from "../../shared/types";
+import type { Game, GameListItem } from "../../shared/types";
 import { errorMessage, listGames } from "../api";
 import { Avatar } from "../components/Avatar";
 import { Die } from "../components/Die";
@@ -11,13 +11,21 @@ import { filterGames, type GameFilterCriteria, MAX_PLAYER_FILTER } from "../game
 import { playersLabel } from "../game-format";
 import { parseGameSort, sortGames } from "../game-sort";
 
+const PLAYED_OPTIONS = [
+  { value: null, label: "すべて" },
+  { value: false, label: "未プレイ" },
+  { value: true, label: "プレイ済み" },
+];
+
 const PLAYER_OPTIONS = Array.from({ length: MAX_PLAYER_FILTER }, (_, i) => i + 1);
 
 function parseCriteria(params: URLSearchParams): GameFilterCriteria {
+  const played = params.get("played");
   const playersRaw = params.get("players");
   const players = playersRaw ? Number(playersRaw) : Number.NaN;
   return {
     players: Number.isInteger(players) && players > 0 ? players : null,
+    played: played === "true" || played === "false" ? played === "true" : null,
     keyword: params.get("q") ?? "",
     ownerId: params.get("owner"),
   };
@@ -39,7 +47,7 @@ function chipClass(active: boolean): string {
 }
 
 export function GameListPage() {
-  const [games, setGames] = useState<Game[] | null>(null);
+  const [games, setGames] = useState<GameListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -118,7 +126,8 @@ export function GameListPage() {
     updateParam("owner", criteria.ownerId === id ? null : id);
   }
 
-  const hasActiveFilter = criteria.players !== null || criteria.keyword !== "" || criteria.ownerId !== null;
+  const hasActiveFilter =
+    criteria.played !== null || criteria.players !== null || criteria.keyword !== "" || criteria.ownerId !== null;
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-6 pb-16">
@@ -192,6 +201,28 @@ export function GameListPage() {
           </fieldset>
         )}
 
+        <fieldset
+          aria-labelledby="played-filter"
+          className="min-w-0 space-y-2 sm:flex sm:items-center sm:gap-4 sm:space-y-0"
+        >
+          <p id="played-filter" className="w-20 shrink-0 text-sm font-bold">
+            プレイ経験
+          </p>
+          <div className="grid grid-cols-3 gap-2 sm:flex">
+            {PLAYED_OPTIONS.map(({ value, label }) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={criteria.played === value}
+                className={`${chipClass(criteria.played === value)} sm:px-4`}
+                onClick={() => updateParam("played", value === null ? null : String(value))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
         {hasActiveFilter && (
           <button
             type="button"
@@ -253,7 +284,12 @@ export function GameListPage() {
               state={{ from: "game-list", search: location.search }}
               className="group block h-full overflow-hidden rounded-lg border border-line bg-white hover:border-action active:border-action"
             >
-              <div className="aspect-[4/3] w-full bg-surface">
+              <div className="relative aspect-[4/3] w-full bg-surface">
+                {game.playedByMe && (
+                  <span className="absolute top-2 left-2 rounded-full bg-white px-2 py-1 text-xs font-bold text-action shadow-sm">
+                    ✓ プレイ済み
+                  </span>
+                )}
                 {game.thumbnailUrl ? (
                   <img src={game.thumbnailUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
                 ) : (

@@ -1,6 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import type { Game } from "../../shared/types";
+import { hashSessionId } from "../auth/session";
 import type { Bindings } from "../env";
 import { authedFetch, createUser, ORIGIN } from "../test-helpers";
 
@@ -490,5 +491,63 @@ describe("retired game tags", () => {
       404,
     );
     expect((await authedFetch(`${path}/1`, cookie, { method: "DELETE" })).status).toBe(404);
+  });
+});
+
+describe("/api/games/:id/played", () => {
+  it("keeps manual experience per game and per member across sessions", async () => {
+    const owner = await createUser("owner-play", "admin");
+    const player = await createUser("player");
+    const game = await createGameViaApi(owner.cookie);
+    const other = await createGameViaApi(owner.cookie);
+    const path = `/api/games/${game.id}`;
+    const played = `${path}/played`;
+    const member = { id: "player", displayName: "player", avatarUrl: null };
+    expect(await (await authedFetch(path, player.cookie)).json()).toMatchObject({
+      playedByMe: false,
+      playedMembers: [],
+    });
+    for (let i = 0; i < 2; i++) {
+      const res = await authedFetch(played, player.cookie, { method: "PUT" });
+      expect(await res.json()).toEqual({ playedByMe: true, playedMembers: [member] });
+    }
+    const db = (env as unknown as Bindings).DB;
+    const nextSession = await hashSessionId("new-player-session");
+    await db.prepare("UPDATE sessions SET id_hash = ? WHERE user_id = ?").bind(nextSession, "player").run();
+    const cookie = "__Host-session=new-player-session";
+    const games = await (await authedFetch("/api/games", cookie)).json();
+    expect(games).toContainEqual(expect.objectContaining({ id: game.id, playedByMe: true }));
+    expect(games).toContainEqual(expect.objectContaining({ id: other.id, playedByMe: false }));
+    expect(await (await authedFetch(path, owner.cookie)).json()).toMatchObject({
+      playedByMe: false,
+      playedMembers: [member],
+    });
+    const both = await authedFetch(played, owner.cookie, { method: "PUT", body: JSON.stringify({ userId: "player" }) });
+    expect(await both.json()).toMatchObject({ playedByMe: true, playedMembers: [{ id: "owner-play" }, member] });
+    const removed = await authedFetch(played, owner.cookie, {
+      method: "DELETE",
+      body: JSON.stringify({ userId: "player" }),
+    });
+    expect(await removed.json()).toEqual({ playedByMe: false, playedMembers: [member] });
+    for (let i = 0; i < 2; i++) {
+      const res = await authedFetch(played, cookie, { method: "DELETE" });
+      expect(await res.json()).toEqual({ playedByMe: false, playedMembers: [] });
+    }
+    expect(await (await authedFetch("/api/games", cookie)).json()).toContainEqual(
+      expect.objectContaining({ id: game.id, playedByMe: false }),
+    );
+  });
+
+  it.each(["PUT", "DELETE"])("protects %s and excludes deleted games", async (method) => {
+    const { cookie } = await createUser(`play-${method}`);
+    const game = await createGameViaApi(cookie);
+    const path = `/api/games/${game.id}/played`;
+    expect((await SELF.fetch(ORIGIN + path, { method, headers: { Origin: ORIGIN } })).status).toBe(401);
+    expect(
+      (await SELF.fetch(ORIGIN + path, { method, headers: { Cookie: cookie, Origin: "https://other.example" } }))
+        .status,
+    ).toBe(403);
+    await authedFetch(`/api/games/${game.id}`, cookie, { method: "DELETE" });
+    expect((await authedFetch(path, cookie, { method })).status).toBe(404);
   });
 });

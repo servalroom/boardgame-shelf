@@ -9,6 +9,7 @@ import { Avatar } from "../components/Avatar";
 import { Button } from "../components/dads/Button";
 import { GameListLink } from "../components/GameListLink";
 import { PhotoViewer } from "../components/PhotoViewer";
+import { PlayExperienceSection } from "../components/PlayExperienceSection";
 import { playersLabel, playTimeLabel } from "../game-format";
 import { TableChoices } from "../scoreboard/Home";
 
@@ -191,6 +192,8 @@ export function GameDetailPage() {
           </div>
         )}
       </dl>
+
+      <PlayExperienceSection key={game.id} game={game} />
 
       {canEdit && (
         <div className="mt-6 flex gap-2">

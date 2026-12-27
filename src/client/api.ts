@@ -3,8 +3,10 @@ import type {
   ErrorResponse,
   Game,
   GameDetail,
+  GameListItem,
   GamePhoto,
   Member,
+  PlayExperience,
   UpdateGameRequest,
   User,
 } from "../shared/types";
@@ -56,8 +58,12 @@ export async function listMembers(): Promise<Member[]> {
   return request<Member[]>("/api/users");
 }
 
-export async function listGames(): Promise<Game[]> {
-  return request<Game[]>("/api/games");
+export async function listGames(): Promise<GameListItem[]> {
+  return request<GameListItem[]>("/api/games");
+}
+
+export function setGamePlayed(id: string, played: boolean): Promise<PlayExperience> {
+  return request<PlayExperience>(`/api/games/${id}/played`, { method: played ? "PUT" : "DELETE" });
 }
 
 export async function getGame(id: string): Promise<GameDetail | null> {

@@ -30,9 +30,9 @@ export async function requireAuth(c: AuthContext, next: Next) {
   return next();
 }
 
-const MUTATING_METHODS = new Set(["POST", "PATCH", "DELETE"]);
+const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-// 更新系(POST/PATCH/DELETE)でOriginヘッダの一致を要求する。
+// 更新系(POST/PUT/PATCH/DELETE)でOriginヘッダの一致を要求する。
 export function requireSameOrigin(c: AuthContext, next: Next) {
   if (!MUTATING_METHODS.has(c.req.method)) {
     return next();
