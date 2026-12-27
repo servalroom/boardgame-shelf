@@ -6,8 +6,10 @@ import { Avatar } from "../components/Avatar";
 import { Die } from "../components/Die";
 import { Button } from "../components/dads/Button";
 import { Input } from "../components/dads/Input";
+import { Select } from "../components/dads/Select";
 import { filterGames, type GameFilterCriteria, MAX_PLAYER_FILTER } from "../game-filter";
 import { playersLabel } from "../game-format";
+import { parseGameSort, sortGames } from "../game-sort";
 
 const PLAYER_OPTIONS = Array.from({ length: MAX_PLAYER_FILTER }, (_, i) => i + 1);
 
@@ -95,7 +97,8 @@ export function GameListPage() {
     return [...map.entries()].sort((a, b) => a[1].ownerName.localeCompare(b[1].ownerName, "ja"));
   }, [games]);
 
-  const filtered = useMemo(() => (games ? filterGames(games, criteria) : []), [games, criteria]);
+  const sort = parseGameSort(searchParams.get("sort"));
+  const filtered = useMemo(() => (games ? sortGames(filterGames(games, criteria), sort) : []), [games, criteria, sort]);
 
   function updateParam(key: string, value: string | null) {
     const next = new URLSearchParams(searchParams);
@@ -192,13 +195,27 @@ export function GameListPage() {
         {hasActiveFilter && (
           <button
             type="button"
-            onClick={() => setSearchParams(new URLSearchParams(), { replace: true })}
+            onClick={() => setSearchParams(sort ? { sort } : {}, { replace: true })}
             className="text-link text-sm"
           >
             絞り込みを解除
           </button>
         )}
       </div>
+
+      <label htmlFor="game-sort" className="mt-4 flex items-center gap-4 text-sm font-bold">
+        <span className="w-20 shrink-0">並び替え</span>
+        <Select
+          id="game-sort"
+          className="sm:max-w-64"
+          value={sort ?? ""}
+          onChange={(e) => updateParam("sort", e.target.value || null)}
+        >
+          <option value="">標準</option>
+          <option value="time-asc">所要時間が短い順</option>
+          <option value="time-desc">所要時間が長い順</option>
+        </Select>
+      </label>
 
       <div className="my-4 flex flex-wrap items-center justify-between gap-2">
         <p role="status" className="text-sm text-muted">
