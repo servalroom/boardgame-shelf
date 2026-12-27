@@ -17,8 +17,10 @@ API(`/api`配下)はJSONでやり取りする。
 | `GET /api/health` | 死活監視用 | 不要 | `200 text/plain "ok"`固定 |
 | `GET /api/me` | ログイン中のユーザー情報。未ログインなら401 | 要 | `200` + `User` |
 | `GET /api/users` | メンバー一覧(`id`と`displayName`のみ)。所有者の選択と絞り込みに使う | 要 | `200` + `Member[]` |
-| `GET /api/games` | ゲーム一覧 | 要 | `200` + `Game[]` |
+| `GET /api/games` | ゲーム一覧 | 要 | `200` + `GameListItem[]` |
 | `POST /api/games` | ゲーム登録。`ownerId`未指定なら登録者自身が所有者になる | 要 | `201` + `Game` |
+| `PUT /api/games/:id/played` | 自分のプレイ経験を登録 | 要 | `200` + `PlayExperience` |
+| `DELETE /api/games/:id/played` | 自分のプレイ経験を解除 | 要 | `200` + `PlayExperience` |
 | `GET /api/games/:id` | ゲーム詳細。写真の一覧を含む | 要 | `200` + `GameDetail` |
 | `PATCH /api/games/:id` | ゲーム更新。所有者、登録者、adminのみ。`ownerId`で所有者を付け替えられる | 要 | `200` + `Game` |
 | `DELETE /api/games/:id` | ゲーム削除(論理削除)。所有者、登録者、adminのみ | 要 | `204` ボディ無し |
@@ -29,9 +31,11 @@ API(`/api`配下)はJSONでやり取りする。
 それ以外のDiscord API障害(トークン交換やユーザー取得の失敗)なら、`302`で`/?error=login_failed`へリダイレクトする。
 ブラウザのフルページ遷移で、この応答がそのままユーザーに見える。
 
-`GET /api/games`は`Game[]`を、`GET /api/games/:id`は`GameDetail`(`Game`に`photos`を加えた型)を返す。
+`GET /api/games`は`GameListItem[]`を、`GET /api/games/:id`は`GameDetail`を返す。一覧・詳細ともに本人の `playedByMe` を含み、詳細には `photos` と `playedMembers` も含む。
+
+プレイ経験の登録・解除は冪等で、リクエストボディは不要。ゲームの所有者や権限に関係なくセッション本人だけを対象にする。`PlayExperience` は `playedByMe` と表示名順の `playedMembers` (id、displayName、avatarUrl) を返す。
 一覧にはサムネイル1枚分のURLを含める。更新前から開いている画面との互換性のため、一覧・詳細では `tagNames`、詳細ではさらに `tags` を空配列で返す。
-最大でも1000件程度なので、ページングを入れず全件を返し、キーワード・人数・所有者の絞り込みはすべてクライアント側で行う。
+最大でも1000件程度なので、ページングを入れず全件を返し、キーワード・人数・所有者・プレイ経験の絞り込みはすべてクライアント側で行う。
 往復が減って体感が速くなり、実装も減る。
 件数が増えて重くなったら、`(created_at, id)`を鍵とするカーソルページングに切り替える。
 
