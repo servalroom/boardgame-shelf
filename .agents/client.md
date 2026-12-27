@@ -25,6 +25,8 @@ React + Vite + TypeScriptのSPA。画面数とフォームの多さから、素�
 
 絞り込み状態はURLのクエリパラメータ(`useSearchParams`)に反映する。絞り込んだ状態のURLをそのまま共有・ブックマークできるようにするためである。
 
+絞り込み後に所要時間の短い順(`sort=time-asc`)・長い順(`sort=time-desc`)を選べる。指定なし・不正値は標準(APIの返却順)とする。最小時間、最大時間の順に比較し、片方だけならその値を両方に使う。両方未登録は常に末尾とし、同じ条件では標準の順序を保つ。「絞り込みを解除」でも並び順は維持する。
+
 ## スタイリング(Tailwind CSS)
 
 - `@tailwindcss/vite`プラグインを使い、`src/client/index.css`で`@import "tailwindcss";`する(v4系の構成)
