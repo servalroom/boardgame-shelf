@@ -33,7 +33,11 @@ API(`/api`配下)はJSONでやり取りする。
 
 `GET /api/games`は`GameListItem[]`を、`GET /api/games/:id`は`GameDetail`を返す。一覧・詳細ともに本人の `playedByMe` を含み、詳細には `photos` と `playedMembers` も含む。
 
-プレイ経験の登録・解除は冪等で、リクエストボディは不要。ゲームの所有者や権限に関係なくセッション本人だけを対象にする。`PlayExperience` は `playedByMe` と表示名順の `playedMembers` (id、displayName、avatarUrl) を返す。
+プレイ済みの判定は本人の手動登録と、発表済みの `score_matches` の参加履歴の和集合を使う。`game_id` と `state.players[].id` で照合し、得点や表示名は使わない。ゲームIDなし、ユーザーIDなし、未登録のユーザーは除外する。履歴の変更は次の取得時に反映される。
+
+`PlayExperience` と詳細の `hasPlayHistory` は本人が対象ゲームの発表済み対戦に参加したことを表す。履歴がある場合、PUT は手動登録を追加せず現在の状態を返す。DELETE は既存の手動登録を保持し、409 を返す。
+
+プレイ経験の登録・解除は冪等で、リクエストボディは不要。ゲームの所有者や権限に関係なくセッション本人だけを対象にする。`PlayExperience` は `playedByMe`、`hasPlayHistory` と表示名順の `playedMembers` (id、displayName、avatarUrl) を返す。
 一覧にはサムネイル1枚分のURLを含める。更新前から開いている画面との互換性のため、一覧・詳細では `tagNames`、詳細ではさらに `tags` を空配列で返す。
 最大でも1000件程度なので、ページングを入れず全件を返し、キーワード・人数・所有者・プレイ経験の絞り込みはすべてクライアント側で行う。
 往復が減って体感が速くなり、実装も減る。
