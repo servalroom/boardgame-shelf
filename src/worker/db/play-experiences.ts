@@ -16,8 +16,10 @@ export async function playedGameIds(db: D1Database, userId: string): Promise<Set
   return new Set(results.map((row) => row.game_id));
 }
 
-export async function getPlayExperience(db: D1Database, gameId: string, userId: string): Promise<PlayExperience> {
-  const { results } = await db
+type ExperienceRow = PlayExperience["playedMembers"][number] & { recorded: number };
+
+function experienceQuery(db: D1Database, gameId: string) {
+  return db
     .prepare(
       `WITH experiences AS (
          SELECT user_id, 0 AS recorded FROM game_play_experiences WHERE game_id = ?
@@ -28,12 +30,19 @@ export async function getPlayExperience(db: D1Database, gameId: string, userId: 
        FROM experiences e JOIN users u ON u.id = e.user_id
        GROUP BY u.id`,
     )
-    .bind(gameId, gameId)
-    .all<PlayExperience["playedMembers"][number] & { recorded: number }>();
+    .bind(gameId, gameId);
+}
+
+function toExperience(results: ExperienceRow[], userId: string): PlayExperience {
   const me = results.find((row) => row.id === userId);
   const playedMembers = results.map(({ id, displayName, avatarUrl }) => ({ id, displayName, avatarUrl }));
   playedMembers.sort((a, b) => a.displayName.localeCompare(b.displayName, "ja"));
   return { playedMembers, playedByMe: !!me, hasPlayHistory: me?.recorded === 1 };
+}
+
+export async function getPlayExperience(db: D1Database, gameId: string, userId: string): Promise<PlayExperience> {
+  const { results } = await experienceQuery(db, gameId).all<ExperienceRow>();
+  return toExperience(results, userId);
 }
 
 export async function setPlayed(db: D1Database, gameId: string, userId: string, played: boolean) {
@@ -44,5 +53,10 @@ export async function setPlayed(db: D1Database, gameId: string, userId: string, 
        SELECT ?, ?, unixepoch() WHERE ${noHistory}
        ON CONFLICT(game_id, user_id) DO NOTHING`
     : `DELETE FROM game_play_experiences WHERE game_id = ? AND user_id = ? AND ${noHistory}`;
-  await db.prepare(sql).bind(gameId, userId, gameId, userId).run();
+  // 更新と応答用の取得の間に発表が入ると、解除成功後に409を返してしまう。
+  const [, experience] = await db.batch<ExperienceRow>([
+    db.prepare(sql).bind(gameId, userId, gameId, userId),
+    experienceQuery(db, gameId),
+  ]);
+  return toExperience(experience.results, userId);
 }
