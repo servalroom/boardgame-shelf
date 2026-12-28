@@ -52,6 +52,7 @@ export type GamePhoto = {
 export type GameListItem = Game & { playedByMe: boolean };
 
 export type PlayExperience = {
+  hasPlayHistory: boolean;
   playedByMe: boolean;
   playedMembers: Pick<User, "id" | "displayName" | "avatarUrl">[];
 };

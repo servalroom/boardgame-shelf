@@ -189,7 +189,11 @@ export async function updatePlayed(c: AppContext) {
   if (!game) return c.json({ error: "not found" }, 404);
   const userId = c.get("user").id;
   await setPlayed(c.env.DB, game.id, userId, c.req.method === "PUT");
-  return c.json(await getPlayExperience(c.env.DB, game.id, userId));
+  const experience = await getPlayExperience(c.env.DB, game.id, userId);
+  if (c.req.method === "DELETE" && experience.hasPlayHistory) {
+    return c.json({ error: "対戦履歴があるため、未プレイには変更できません。" }, 409);
+  }
+  return c.json(experience);
 }
 
 export async function patchGame(c: AppContext) {

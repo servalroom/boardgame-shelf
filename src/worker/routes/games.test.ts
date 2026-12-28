@@ -509,7 +509,7 @@ describe("/api/games/:id/played", () => {
     });
     for (let i = 0; i < 2; i++) {
       const res = await authedFetch(played, player.cookie, { method: "PUT" });
-      expect(await res.json()).toEqual({ playedByMe: true, playedMembers: [member] });
+      expect(await res.json()).toEqual({ hasPlayHistory: false, playedByMe: true, playedMembers: [member] });
     }
     const db = (env as unknown as Bindings).DB;
     const nextSession = await hashSessionId("new-player-session");
@@ -528,10 +528,10 @@ describe("/api/games/:id/played", () => {
       method: "DELETE",
       body: JSON.stringify({ userId: "player" }),
     });
-    expect(await removed.json()).toEqual({ playedByMe: false, playedMembers: [member] });
+    expect(await removed.json()).toEqual({ hasPlayHistory: false, playedByMe: false, playedMembers: [member] });
     for (let i = 0; i < 2; i++) {
       const res = await authedFetch(played, cookie, { method: "DELETE" });
-      expect(await res.json()).toEqual({ playedByMe: false, playedMembers: [] });
+      expect(await res.json()).toEqual({ hasPlayHistory: false, playedByMe: false, playedMembers: [] });
     }
     expect(await (await authedFetch("/api/games", cookie)).json()).toContainEqual(
       expect.objectContaining({ id: game.id, playedByMe: false }),
@@ -550,4 +550,60 @@ describe("/api/games/:id/played", () => {
     await authedFetch(`/api/games/${game.id}`, cookie, { method: "DELETE" });
     expect((await authedFetch(path, cookie, { method })).status).toBe(404);
   });
+});
+
+it("derives experience from current match IDs, retaining independent manual entries", async () => {
+  const { cookie } = await createUser("history-player");
+  const other = await createUser("history-other");
+  const a = await createGameViaApi(cookie);
+  const b = await createGameViaApi(cookie);
+  const db = (env as unknown as Bindings).DB;
+  const path = `/api/games/${a.id}`;
+  const change = async (method: string) => authedFetch(`${path}/played`, cookie, { method });
+  const detail = async (game: Game) => (await authedFetch(`/api/games/${game.id}`, cookie)).json();
+  const list = async () => (await authedFetch("/api/games", cookie)).json();
+  const save = async (id: string, gameId: string | null, playerId: string | null) => {
+    const state = { title: a.title, players: [{ id: playerId, displayName: "history-player", points: null }] };
+    await db
+      .prepare(`INSERT INTO score_matches (id,room_id,round,game_id,ended_at,state)
+      VALUES (?, ?, 1, ?, 1, ?) ON CONFLICT(id) DO UPDATE SET game_id=excluded.game_id,state=excluded.state`)
+      .bind(id, id, gameId, JSON.stringify(state))
+      .run();
+  };
+  await save("free", null, "history-player");
+  await save("guest", a.id, null);
+  await save("unknown", a.id, "guest-id");
+  expect(await detail(a)).toMatchObject({ playedByMe: false, hasPlayHistory: false, playedMembers: [] });
+  await save("first", a.id, "history-player");
+  await save("second", a.id, "history-player");
+  expect(await list()).toContainEqual(expect.objectContaining({ id: a.id, playedByMe: true }));
+  expect(await list()).toContainEqual(expect.objectContaining({ id: b.id, playedByMe: false }));
+  expect(await (await change("PUT")).json()).toMatchObject({
+    playedByMe: true,
+    hasPlayHistory: true,
+    playedMembers: [{ id: "history-player" }],
+  });
+  expect((await change("DELETE")).status).toBe(409);
+  await save("first", b.id, "history-player");
+  expect(await detail(a)).toMatchObject({ hasPlayHistory: true });
+  expect(await detail(b)).toMatchObject({ hasPlayHistory: true });
+  await save("second", a.id, "history-other");
+  expect(await detail(a)).toMatchObject({
+    playedByMe: false,
+    hasPlayHistory: false,
+    playedMembers: [{ id: "history-other" }],
+  });
+  expect(await (await authedFetch(path, other.cookie)).json()).toMatchObject({ hasPlayHistory: true });
+  await change("PUT");
+  await save("second", a.id, "history-player");
+  expect((await change("DELETE")).status).toBe(409);
+  expect(await detail(a)).toMatchObject({
+    playedByMe: true,
+    hasPlayHistory: true,
+    playedMembers: [{ id: "history-player" }],
+  });
+  await db.prepare("DELETE FROM score_matches WHERE id IN ('first','second')").run();
+  expect(await detail(a)).toMatchObject({ playedByMe: true, hasPlayHistory: false });
+  expect(await detail(b)).toMatchObject({ playedByMe: false, hasPlayHistory: false });
+  expect((await change("DELETE")).status).toBe(200);
 });

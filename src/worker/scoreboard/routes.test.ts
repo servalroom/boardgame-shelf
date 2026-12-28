@@ -371,3 +371,26 @@ it("includes live zero and negative scores in participation order on the display
     ],
   });
 });
+
+it("reflects a published match only for players, including after the room closes", async () => {
+  const game = await (await post("/api/games", owner, { title: "履歴テスト", minPlayers: 1 })).json<{ id: string }>();
+  const { act } = await setup({ gameId: game.id });
+  const detail = async (cookie: string) => (await authedFetch(`/api/games/${game.id}`, cookie)).json();
+  await act(member, { type: "join" });
+  await act(member, { type: "score", value: "0" });
+  expect(await detail(member)).toMatchObject({ playedByMe: false, hasPlayHistory: false, playedMembers: [] });
+  await act(owner, { type: "publish" });
+  expect(await detail(member)).toMatchObject({
+    playedByMe: true,
+    hasPlayHistory: true,
+    playedMembers: [{ id: "member" }],
+  });
+  expect(await detail(owner)).toMatchObject({
+    playedByMe: false,
+    hasPlayHistory: false,
+    playedMembers: [{ id: "member" }],
+  });
+  expect(await detail(admin)).toMatchObject({ playedByMe: false, hasPlayHistory: false });
+  await act(owner, { type: "delete" }, undefined, 204);
+  expect(await detail(member)).toMatchObject({ playedByMe: true, hasPlayHistory: true });
+});
