@@ -371,3 +371,50 @@ it("includes live zero and negative scores in participation order on the display
     ],
   });
 });
+
+it("reflects a published match only for players, including after the room closes", async () => {
+  const game = await (await post("/api/games", owner, { title: "履歴テスト", minPlayers: 1 })).json<{ id: string }>();
+  const { act } = await setup({ gameId: game.id });
+  const detail = async (cookie: string) => (await authedFetch(`/api/games/${game.id}`, cookie)).json();
+  await act(member, { type: "join" });
+  await act(member, { type: "score", value: "0" });
+  expect(await detail(member)).toMatchObject({ playedByMe: false, hasPlayHistory: false, playedMembers: [] });
+  await act(owner, { type: "publish" });
+  expect(await detail(member)).toMatchObject({
+    playedByMe: true,
+    hasPlayHistory: true,
+    playedMembers: [{ id: "member" }],
+  });
+  expect(await detail(owner)).toMatchObject({
+    playedByMe: false,
+    hasPlayHistory: false,
+    playedMembers: [{ id: "member" }],
+  });
+  expect(await detail(admin)).toMatchObject({ playedByMe: false, hasPlayHistory: false });
+  await act(owner, { type: "delete" }, undefined, 204);
+  expect(await detail(member)).toMatchObject({ playedByMe: true, hasPlayHistory: true });
+});
+
+it("returns 409 exactly when a concurrent publication prevents manual removal", async () => {
+  const game = await (await post("/api/games", owner, { title: "同時発表", minPlayers: 1 })).json<{ id: string }>();
+  const played = `/api/games/${game.id}/played`;
+  expect((await authedFetch(played, member, { method: "PUT" })).status).toBe(200);
+  const { act } = await setup({ gameId: game.id });
+  await act(member, { type: "join" });
+  const ready = await act(member, { type: "score", value: "1" });
+
+  const [removal] = await Promise.all([
+    authedFetch(played, member, { method: "DELETE" }),
+    act(owner, { type: "publish" }, ready),
+  ]);
+
+  // どちらが先でも、解除の応答と手動登録の有無は一致する。
+  const manual = await db
+    .prepare("SELECT 1 FROM game_play_experiences WHERE game_id = ? AND user_id = ?")
+    .bind(game.id, "member")
+    .first();
+  expect(removal.status).toBe(manual ? 409 : 200);
+  if (!manual) {
+    expect(await removal.json()).toMatchObject({ playedByMe: false, hasPlayHistory: false });
+  }
+});
