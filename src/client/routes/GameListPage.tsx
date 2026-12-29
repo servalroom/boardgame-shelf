@@ -1,11 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import type { Game, GameListItem } from "../../shared/types";
 import { errorMessage, listGames } from "../api";
 import { Avatar } from "../components/Avatar";
+import { BottomSheet } from "../components/BottomSheet";
 import { Die } from "../components/Die";
 import { Button } from "../components/dads/Button";
-import { Input } from "../components/dads/Input";
 import { Select } from "../components/dads/Select";
 import { filterGames, type GameFilterCriteria, MAX_PLAYER_FILTER } from "../game-filter";
 import { playersLabel } from "../game-format";
@@ -108,53 +108,92 @@ export function GameListPage() {
   const sort = parseGameSort(searchParams.get("sort"));
   const filtered = useMemo(() => (games ? sortGames(filterGames(games, criteria), sort) : []), [games, criteria, sort]);
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState(searchParams);
+  const draftCriteria = parseCriteria(draft);
   function updateParam(key: string, value: string | null) {
-    const next = new URLSearchParams(searchParams);
-    if (value === null) {
-      next.delete(key);
-    } else {
-      next.set(key, value);
-    }
-    setSearchParams(next, { replace: true });
+    const next = new URLSearchParams(draft);
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+    setDraft(next);
   }
-
-  function togglePlayers(n: number) {
-    updateParam("players", criteria.players === n ? null : String(n));
-  }
-
-  function toggleOwner(id: string) {
-    updateParam("owner", criteria.ownerId === id ? null : id);
-  }
-
-  const hasActiveFilter =
-    criteria.played !== null || criteria.players !== null || criteria.keyword !== "" || criteria.ownerId !== null;
-
+  const chips: [string, string][] = [];
+  if (criteria.players)
+    chips.push(["players", `${criteria.players}人${criteria.players >= MAX_PLAYER_FILTER ? "以上" : ""}`]);
+  if (criteria.ownerId)
+    chips.push(["owner", owners.find(([id]) => id === criteria.ownerId)?.[1].ownerName ?? "所有者"]);
+  if (criteria.played !== null) chips.push(["played", criteria.played ? "プレイ済み" : "未プレイ"]);
+  if (sort) chips.push(["sort", sort === "time-asc" ? "時間が短い順" : "時間が長い順"]);
+  const badge = chips.length;
+  if (criteria.keyword) chips.unshift(["q", criteria.keyword]);
+  const loading = !games && !error;
   return (
-    <main className="mx-auto max-w-4xl px-4 py-6 pb-16">
+    <main className="mx-auto max-w-4xl px-4 pb-28">
       <h1 className="sr-only">ゲーム一覧</h1>
-
-      <div className="space-y-4 border-b border-line pb-5">
-        <div className="relative">
+      <div className="my-2 flex items-center justify-between">
+        <p role="status" className="text-sm text-muted">
+          {loading && (
+            <span className="block h-7 w-20 rounded bg-line motion-safe:animate-pulse">
+              <span className="sr-only">読み込み中</span>
+            </span>
+          )}
+          {games && (
+            <>
+              <b className="text-xl text-ink">{filtered.length}</b> 件
+              {filtered.length !== games.length && ` / 全${games.length}件`}
+            </>
+          )}
+        </p>
+        <button
+          type="button"
+          disabled={!games}
+          aria-label={`絞り込み・並び替え（${badge}件適用中）`}
+          aria-haspopup="dialog"
+          className="relative grid size-11 place-items-center rounded-full text-action hover:bg-tint"
+          onClick={() => {
+            setDraft(searchParams);
+            dialog.current?.showModal();
+          }}
+        >
           <svg
-            className="pointer-events-none absolute top-3 left-3 size-6 text-muted"
+            className="size-6"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             strokeWidth="2"
             aria-hidden="true"
           >
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 6 6" />
+            <path d="M2 7h4m4 0h12M2 17h12m4 0h4" />
+            <circle cx="8" cy="7" r="2" />
+            <circle cx="16" cy="17" r="2" />
           </svg>
-          <Input
-            type="search"
-            value={criteria.keyword}
-            onChange={(e) => updateParam("q", e.target.value || null)}
-            placeholder="タイトル・コメントで検索"
-            aria-label="タイトル・コメントで検索"
-            className="pl-11"
-          />
+          {badge > 0 && (
+            <span className="absolute top-0 right-0 grid size-5 place-items-center rounded-full bg-action text-xs font-bold text-white">
+              {badge}
+            </span>
+          )}
+        </button>
+      </div>
+      {chips.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {chips.map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              aria-label={`${label}を解除`}
+              className="flex min-h-9 max-w-full items-center gap-2 rounded-full bg-tint px-3 text-sm text-action hover:bg-tint-strong"
+              onClick={() => {
+                const next = new URLSearchParams(searchParams);
+                next.delete(key);
+                setSearchParams(next, { replace: true });
+              }}
+            >
+              <span className="truncate">{label}</span> ×
+            </button>
+          ))}
         </div>
+      )}
+      <BottomSheet dialog={dialog} title="絞り込み・並び替え" onApply={() => setSearchParams(draft, { replace: true })}>
         <fieldset
           aria-labelledby="players-filter"
           className="min-w-0 space-y-2 sm:flex sm:items-center sm:gap-4 sm:space-y-0"
@@ -167,10 +206,10 @@ export function GameListPage() {
               <button
                 key={n}
                 type="button"
-                onClick={() => togglePlayers(n)}
-                aria-pressed={criteria.players === n}
+                onClick={() => updateParam("players", draftCriteria.players === n ? null : String(n))}
+                aria-pressed={draftCriteria.players === n}
                 aria-label={n === MAX_PLAYER_FILTER ? `${n}人以上` : `${n}人`}
-                className={`${chipClass(criteria.players === n)} px-0 sm:w-11`}
+                className={`${chipClass(draftCriteria.players === n)} px-0 sm:w-11`}
               >
                 {i === PLAYER_OPTIONS.length - 1 ? `${n}+` : n}
               </button>
@@ -190,9 +229,9 @@ export function GameListPage() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => toggleOwner(id)}
-                  aria-pressed={criteria.ownerId === id}
-                  className={`${chipClass(criteria.ownerId === id)} inline-flex max-w-full items-center gap-1.5 px-3`}
+                  onClick={() => updateParam("owner", draftCriteria.ownerId === id ? null : id)}
+                  aria-pressed={draftCriteria.ownerId === id}
+                  className={`${chipClass(draftCriteria.ownerId === id)} inline-flex max-w-full items-center gap-1.5 px-3`}
                 >
                   <Owner game={game} />
                 </button>
@@ -213,8 +252,8 @@ export function GameListPage() {
               <button
                 key={label}
                 type="button"
-                aria-pressed={criteria.played === value}
-                className={`${chipClass(criteria.played === value)} sm:px-4`}
+                aria-pressed={draftCriteria.played === value}
+                className={`${chipClass(draftCriteria.played === value)} sm:px-4`}
                 onClick={() => updateParam("played", value === null ? null : String(value))}
               >
                 {label}
@@ -223,60 +262,80 @@ export function GameListPage() {
           </div>
         </fieldset>
 
-        {hasActiveFilter && (
-          <button
-            type="button"
-            onClick={() => setSearchParams(sort ? { sort } : {}, { replace: true })}
-            className="text-link text-sm"
+        <label htmlFor="game-sort" className="mt-4 flex items-center gap-4 text-sm font-bold">
+          <span className="w-20 shrink-0">並び替え</span>
+          <Select
+            id="game-sort"
+            className="sm:max-w-64"
+            value={parseGameSort(draft.get("sort")) ?? ""}
+            onChange={(e) => updateParam("sort", e.target.value || null)}
           >
-            絞り込みを解除
-          </button>
-        )}
-      </div>
+            <option value="">登録が新しい順</option>
+            <option value="time-asc">時間が短い順</option>
+            <option value="time-desc">時間が長い順</option>
+          </Select>
+        </label>
 
-      <label htmlFor="game-sort" className="mt-4 flex items-center gap-4 text-sm font-bold">
-        <span className="w-20 shrink-0">並び替え</span>
-        <Select
-          id="game-sort"
-          className="sm:max-w-64"
-          value={sort ?? ""}
-          onChange={(e) => updateParam("sort", e.target.value || null)}
-        >
-          <option value="">標準</option>
-          <option value="time-asc">所要時間が短い順</option>
-          <option value="time-desc">所要時間が長い順</option>
-        </Select>
-      </label>
-
-      <div className="my-4 flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="text-sm text-muted">
-          {games && (
-            <>
-              <b className="text-xl text-ink">{filtered.length}</b> 件{hasActiveFilter && ` / 全${games.length}件`}
-            </>
-          )}
-        </p>
-        <Button asChild variant="solid-fill">
-          <Link to="/games/new">
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-              <path d="M12 4v16M4 12h16" />
-            </svg>
-            ゲームを登録
-          </Link>
-        </Button>
-      </div>
+        <div className="flex gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              const next = new URLSearchParams(draft);
+              for (const key of ["players", "owner", "played", "sort"]) next.delete(key);
+              setDraft(next);
+            }}
+          >
+            リセット
+          </Button>
+          <Button type="submit" variant="solid-fill" className="flex-1">
+            {games && filterGames(games, draftCriteria).length}件を表示
+          </Button>
+        </div>
+      </BottomSheet>
+      <Link
+        to="/games/new"
+        aria-label="ゲームを登録"
+        className="fixed right-5 bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-10 grid size-14 place-items-center rounded-full bg-action text-white shadow-lg hover:bg-key-1000"
+      >
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+          <path d="M12 4v16M4 12h16" />
+        </svg>
+      </Link>
       {error && (
         <p role="alert" className="text-danger">
           {error}
         </p>
       )}
-      {!error && !games && <p className="text-muted">読み込み中...</p>}
+
       {games && games.length === 0 && <p className="text-muted">まだゲームが登録されていません。</p>}
       {games && games.length > 0 && filtered.length === 0 && (
         <p className="text-muted">条件に合うゲームがありません。</p>
       )}
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
+        {loading &&
+          [1, 2, 3, 4, 5, 6].map((id) => (
+            <li
+              key={id}
+              aria-hidden="true"
+              className="overflow-hidden rounded-lg border border-line motion-safe:animate-pulse"
+            >
+              <div className="aspect-[4/3] w-full bg-line" />
+              <div className="p-3">
+                <div className="flex h-6 items-center">
+                  <div className="h-4 w-4/5 rounded bg-line" />
+                </div>
+                <div className="flex h-5 items-center">
+                  <div className="h-3 w-1/2 rounded bg-line" />
+                </div>
+                <div className="mt-2 flex items-center gap-1.5">
+                  <div className="size-5 rounded-full bg-line" />
+                  <div className="h-3 w-1/3 rounded bg-line" />
+                </div>
+              </div>
+            </li>
+          ))}
         {filtered.map((game) => (
           <li key={game.id}>
             <Link
