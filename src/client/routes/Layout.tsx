@@ -1,8 +1,12 @@
-import { Link, Outlet, useLocation } from "react-router";
+import { useRef, useState } from "react";
+import { Link, Outlet, useLocation, useSearchParams } from "react-router";
 import { logout } from "../api";
 import { useAuth } from "../auth-context";
 import { Avatar } from "../components/Avatar";
+import { BottomSheet } from "../components/BottomSheet";
 import { Die } from "../components/Die";
+import { Button } from "../components/dads/Button";
+import { Input } from "../components/dads/Input";
 import { GameListLink } from "../components/GameListLink";
 
 const tabClass =
@@ -11,7 +15,8 @@ const tabClass =
 export function Layout() {
   const { user, refresh } = useAuth();
 
-  const score = useLocation().pathname.startsWith("/score");
+  const { pathname } = useLocation();
+  const score = pathname.startsWith("/score");
   return (
     <div className="min-h-screen bg-white">
       <header className="sticky top-0 z-10 border-b border-line bg-white">
@@ -29,7 +34,8 @@ export function Layout() {
             </Link>
           </nav>
           {user && (
-            <>
+            <div className="flex items-center justify-self-end">
+              {pathname === "/" && <GameSearch />}
               <button
                 type="button"
                 aria-label="アカウントメニュー"
@@ -59,11 +65,67 @@ export function Layout() {
                   ログアウト
                 </button>
               </div>
-            </>
+            </div>
           )}
         </div>
       </header>
       <Outlet />
     </div>
+  );
+}
+
+function GameSearch() {
+  const [params, setParams] = useSearchParams();
+  const [keyword, setKeyword] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="ゲームを検索"
+        aria-haspopup="dialog"
+        className="grid size-11 place-items-center rounded-full text-action hover:bg-tint"
+        onClick={() => {
+          setKeyword(params.get("q") ?? "");
+          dialog.current?.showModal();
+          input.current?.focus();
+        }}
+      >
+        <svg
+          className="size-6"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          aria-hidden="true"
+        >
+          <circle cx="10" cy="10" r="7" />
+          <path d="m15 15 6 6" />
+        </svg>
+      </button>
+      <BottomSheet
+        dialog={dialog}
+        title="ゲームを検索"
+        onApply={() => {
+          const next = new URLSearchParams(params);
+          if (keyword.trim()) next.set("q", keyword.trim());
+          else next.delete("q");
+          setParams(next, { replace: true });
+        }}
+      >
+        <Input
+          ref={input}
+          type="search"
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          placeholder="タイトル・コメントで検索"
+          aria-label="タイトル・コメントで検索"
+        />
+        <Button type="submit" variant="solid-fill" className="w-full">
+          検索
+        </Button>
+      </BottomSheet>
+    </>
   );
 }
