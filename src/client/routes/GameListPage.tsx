@@ -132,7 +132,11 @@ export function GameListPage() {
       <h1 className="sr-only">ゲーム一覧</h1>
       <div className="my-2 flex items-center justify-between">
         <p role="status" className="text-sm text-muted">
-          {loading && "読み込み中..."}
+          {loading && (
+            <span className="block h-7 w-20 rounded bg-line motion-safe:animate-pulse">
+              <span className="sr-only">読み込み中</span>
+            </span>
+          )}
           {games && (
             <>
               <b className="text-xl text-ink">{filtered.length}</b> 件
@@ -310,6 +314,28 @@ export function GameListPage() {
       )}
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
+        {loading &&
+          [1, 2, 3, 4, 5, 6].map((id) => (
+            <li
+              key={id}
+              aria-hidden="true"
+              className="overflow-hidden rounded-lg border border-line motion-safe:animate-pulse"
+            >
+              <div className="aspect-[4/3] w-full bg-line" />
+              <div className="p-3">
+                <div className="flex h-6 items-center">
+                  <div className="h-4 w-4/5 rounded bg-line" />
+                </div>
+                <div className="flex h-5 items-center">
+                  <div className="h-3 w-1/2 rounded bg-line" />
+                </div>
+                <div className="mt-2 flex items-center gap-1.5">
+                  <div className="size-5 rounded-full bg-line" />
+                  <div className="h-3 w-1/3 rounded bg-line" />
+                </div>
+              </div>
+            </li>
+          ))}
         {filtered.map((game) => (
           <li key={game.id}>
             <Link
