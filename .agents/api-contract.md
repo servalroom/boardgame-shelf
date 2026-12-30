@@ -27,7 +27,7 @@ API(`/api`配下)はJSONでやり取りする。
 | `POST /api/games/:id/photos` | 写真の追加 | 要 | `201` + `GamePhoto` |
 | `DELETE /api/photos/:id` | 写真の削除 | 要 | `204` ボディ無し |
 
-`GET /auth/callback`は失敗時、state不一致なら`400 {"error": "invalid oauth state"}`、対象サーバー未参加なら`403 {"error": "not a guild member"}`を返す。
+`GET /auth/callback`はcode・state・Cookieの欠落やstate不一致なら`400`、対象サーバー未参加なら`403`で、理由とトップへのリンクを含むHTMLを返す。
 それ以外のDiscord API障害(トークン交換やユーザー取得の失敗)なら、`302`で`/?error=login_failed`へリダイレクトする。
 ブラウザのフルページ遷移で、この応答がそのままユーザーに見える。
 

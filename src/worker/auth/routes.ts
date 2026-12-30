@@ -1,3 +1,4 @@
+import { html } from "hono/html";
 import type { AppContext } from "../context";
 import { createSession, deleteSession, upsertUserFromDiscordLogin } from "../db";
 import {
@@ -42,6 +43,39 @@ export async function login(c: AppContext) {
   return c.redirect(url);
 }
 
+function loginError(c: AppContext, status: 400 | 403) {
+  const message =
+    status === 400
+      ? "ログイン情報を確認できませんでした。トップからもう一度ログインしてください。"
+      : "ログインには指定のDiscordサーバーへの参加が必要です。参加後にもう一度ログインしてください。";
+  c.header("Cache-Control", "no-store");
+  c.header("Referrer-Policy", "no-referrer");
+  return c.html(
+    html`<!doctype html>
+    <html lang="ja">
+      <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>ログインできませんでした</title>
+        <style>
+          body { margin: 0; background: #f8fafc; color: #1e293b; font: 1rem/1.8 system-ui, sans-serif; }
+          main { max-width: 26rem; margin: 12vh auto; padding: 1.5rem; }
+          h1 { font-size: 1.25rem; }
+          a { display: inline-block; padding: .65rem 1.25rem; border-radius: .5rem; background: #1e40af; color: white; }
+        </style>
+      </head>
+      <body>
+        <main>
+          <h1>ログインできませんでした</h1>
+          <p>${message}</p>
+          <a href="/">トップに戻る</a>
+        </main>
+      </body>
+    </html>`,
+    status,
+  );
+}
+
 export async function callback(c: AppContext) {
   const code = c.req.query("code");
   const state = c.req.query("state");
@@ -49,7 +83,7 @@ export async function callback(c: AppContext) {
   clearOAuthStateCookie(c);
 
   if (!code || !state || !saved || saved.state !== state) {
-    return c.json({ error: "invalid oauth state" }, 400);
+    return loginError(c, 400);
   }
 
   let discordUser: Awaited<ReturnType<typeof fetchCurrentUser>>;
@@ -64,7 +98,7 @@ export async function callback(c: AppContext) {
 
     const isMember = await isGuildMember(accessToken, c.env.DISCORD_ALLOWED_GUILD_ID);
     if (!isMember) {
-      return c.json({ error: "not a guild member" }, 403);
+      return loginError(c, 403);
     }
     discordUser = await fetchCurrentUser(accessToken);
   } catch (err) {

@@ -74,14 +74,22 @@ describe("GET /auth/callback", () => {
     expect(row).toMatchObject({ id: "discord-user-1", role: "member" });
   });
 
-  it("returns 400 when state does not match the saved cookie", async () => {
-    const res = await SELF.fetch("https://example.com/auth/callback?code=abc&state=mismatched", {
-      redirect: "manual",
-    });
+  it.each(["code=abc", "state=xyz", "code=abc&state=mismatched"])(
+    "shows a recovery link for invalid callback %s",
+    async (query) => {
+      const login = await SELF.fetch("https://example.com/auth/login", { redirect: "manual" });
+      const res = await SELF.fetch(`https://example.com/auth/callback?${query}`, {
+        headers: { Cookie: extractCookie(login, "__Host-oauth_state") },
+        redirect: "manual",
+      });
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "invalid oauth state" });
-  });
+      expect(res.status).toBe(400);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      const page = await res.text();
+      expect(page).toContain("もう一度ログイン");
+      expect(page).toContain('<a href="/">トップに戻る</a>');
+    },
+  );
 
   it("redirects to /?error=login_failed when the Discord token exchange fails", async () => {
     const loginRes = await SELF.fetch("https://example.com/auth/login", { redirect: "manual" });
@@ -147,7 +155,9 @@ describe("GET /auth/callback", () => {
     });
 
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "not a guild member" });
+    const page = await res.text();
+    expect(page).toContain("Discordサーバーへの参加");
+    expect(page).toContain('<a href="/">トップに戻る</a>');
   });
 });
 
