@@ -11,6 +11,7 @@ import {
   generateState,
   isGuildMember,
 } from "./discord";
+import { loginError } from "./login-error";
 import {
   clearOAuthStateCookie,
   clearSessionCookie,
@@ -49,7 +50,7 @@ export async function callback(c: AppContext) {
   clearOAuthStateCookie(c);
 
   if (!code || !state || !saved || saved.state !== state) {
-    return c.json({ error: "invalid oauth state" }, 400);
+    return loginError(c, 400);
   }
 
   let discordUser: Awaited<ReturnType<typeof fetchCurrentUser>>;
@@ -64,7 +65,7 @@ export async function callback(c: AppContext) {
 
     const isMember = await isGuildMember(accessToken, c.env.DISCORD_ALLOWED_GUILD_ID);
     if (!isMember) {
-      return c.json({ error: "not a guild member" }, 403);
+      return loginError(c, 403);
     }
     discordUser = await fetchCurrentUser(accessToken);
   } catch (err) {

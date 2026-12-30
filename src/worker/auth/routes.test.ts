@@ -74,14 +74,34 @@ describe("GET /auth/callback", () => {
     expect(row).toMatchObject({ id: "discord-user-1", role: "member" });
   });
 
-  it("returns 400 when state does not match the saved cookie", async () => {
-    const res = await SELF.fetch("https://example.com/auth/callback?code=abc&state=mismatched", {
-      redirect: "manual",
-    });
+  it.each(["missing code", "missing state", "missing cookie", "mismatched state"])(
+    "shows a recovery link for %s",
+    async (scenario) => {
+      const login = await SELF.fetch("https://example.com/auth/login", { redirect: "manual" });
+      const state = new URL(login.headers.get("location") ?? "").searchParams.get("state");
+      if (!state) throw new Error("Expected state in Discord authorization URL");
+      const query = new URLSearchParams({ code: "test-code", state });
+      if (scenario === "missing code") query.delete("code");
+      if (scenario === "missing state") query.delete("state");
+      if (scenario === "mismatched state") query.set("state", "mismatched");
+      const cookie = extractCookie(login, "__Host-oauth_state");
+      const res = await SELF.fetch(`https://example.com/auth/callback?${query}`, {
+        headers: scenario === "missing cookie" ? {} : { Cookie: cookie },
+        redirect: "manual",
+      });
 
-    expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "invalid oauth state" });
-  });
+      expect(res.status).toBe(400);
+      expect(res.headers.get("content-type")).toContain("text/html");
+      const page = await res.text();
+      expect(page).toContain("もう一度ログイン");
+      expect(page).toContain("OAUTH_INVALID_STATE");
+      expect(page).toContain("HTTPステータス: 400");
+      expect(page).not.toContain("test-code");
+      expect(page).not.toContain(state);
+      expect(page).not.toContain(cookie.split("=")[1]);
+      expect(page).toContain('<a href="/">トップに戻る</a>');
+    },
+  );
 
   it("redirects to /?error=login_failed when the Discord token exchange fails", async () => {
     const loginRes = await SELF.fetch("https://example.com/auth/login", { redirect: "manual" });
@@ -147,7 +167,11 @@ describe("GET /auth/callback", () => {
     });
 
     expect(res.status).toBe(403);
-    expect(await res.json()).toEqual({ error: "not a guild member" });
+    const page = await res.text();
+    expect(page).toContain("Discordサーバーへの参加");
+    expect(page).toContain("GUILD_MEMBERSHIP_REQUIRED");
+    expect(page).toContain("HTTPステータス: 403");
+    expect(page).toContain('<a href="/">トップに戻る</a>');
   });
 });
 
