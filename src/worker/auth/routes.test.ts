@@ -74,12 +74,19 @@ describe("GET /auth/callback", () => {
     expect(row).toMatchObject({ id: "discord-user-1", role: "member" });
   });
 
-  it.each(["code=abc", "state=xyz", "code=abc&state=mismatched"])(
-    "shows a recovery link for invalid callback %s",
-    async (query) => {
+  it.each(["missing code", "missing state", "missing cookie", "mismatched state"])(
+    "shows a recovery link for %s",
+    async (scenario) => {
       const login = await SELF.fetch("https://example.com/auth/login", { redirect: "manual" });
+      const state = new URL(login.headers.get("location") ?? "").searchParams.get("state");
+      if (!state) throw new Error("Expected state in Discord authorization URL");
+      const query = new URLSearchParams({ code: "test-code", state });
+      if (scenario === "missing code") query.delete("code");
+      if (scenario === "missing state") query.delete("state");
+      if (scenario === "mismatched state") query.set("state", "mismatched");
+      const cookie = extractCookie(login, "__Host-oauth_state");
       const res = await SELF.fetch(`https://example.com/auth/callback?${query}`, {
-        headers: { Cookie: extractCookie(login, "__Host-oauth_state") },
+        headers: scenario === "missing cookie" ? {} : { Cookie: cookie },
         redirect: "manual",
       });
 
