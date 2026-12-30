@@ -94,6 +94,11 @@ describe("GET /auth/callback", () => {
       expect(res.headers.get("content-type")).toContain("text/html");
       const page = await res.text();
       expect(page).toContain("もう一度ログイン");
+      expect(page).toContain("OAUTH_INVALID_STATE");
+      expect(page).toContain("HTTPステータス: 400");
+      expect(page).not.toContain("test-code");
+      expect(page).not.toContain(state);
+      expect(page).not.toContain(cookie.split("=")[1]);
       expect(page).toContain('<a href="/">トップに戻る</a>');
     },
   );
@@ -164,6 +169,8 @@ describe("GET /auth/callback", () => {
     expect(res.status).toBe(403);
     const page = await res.text();
     expect(page).toContain("Discordサーバーへの参加");
+    expect(page).toContain("GUILD_MEMBERSHIP_REQUIRED");
+    expect(page).toContain("HTTPステータス: 403");
     expect(page).toContain('<a href="/">トップに戻る</a>');
   });
 });
