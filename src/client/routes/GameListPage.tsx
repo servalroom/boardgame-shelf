@@ -7,7 +7,7 @@ import { BottomSheet } from "../components/BottomSheet";
 import { Die } from "../components/Die";
 import { Button } from "../components/dads/Button";
 import { Select } from "../components/dads/Select";
-import { filterGames, type GameFilterCriteria, MAX_PLAYER_FILTER } from "../game-filter";
+import { filterGames, MAX_PLAYER_FILTER, parseCriteria } from "../game-filter";
 import { playersLabel } from "../game-format";
 import { parseGameSort, sortGames } from "../game-sort";
 
@@ -18,18 +18,6 @@ const PLAYED_OPTIONS = [
 ];
 
 const PLAYER_OPTIONS = Array.from({ length: MAX_PLAYER_FILTER }, (_, i) => i + 1);
-
-function parseCriteria(params: URLSearchParams): GameFilterCriteria {
-  const played = params.get("played");
-  const playersRaw = params.get("players");
-  const players = playersRaw ? Number(playersRaw) : Number.NaN;
-  return {
-    players: Number.isInteger(players) && players > 0 ? players : null,
-    played: played === "true" || played === "false" ? played === "true" : null,
-    keyword: params.get("q") ?? "",
-    ownerId: params.get("owner"),
-  };
-}
 
 function Owner({ game }: { game: Game }) {
   return (
@@ -122,6 +110,7 @@ export function GameListPage() {
     chips.push(["players", `${criteria.players}人${criteria.players >= MAX_PLAYER_FILTER ? "以上" : ""}`]);
   if (criteria.ownerId)
     chips.push(["owner", owners.find(([id]) => id === criteria.ownerId)?.[1].ownerName ?? "所有者"]);
+  if (criteria.maxMinutes !== null) chips.push(["maxMinutes", `${criteria.maxMinutes}分以内`]);
   if (criteria.played !== null) chips.push(["played", criteria.played ? "プレイ済み" : "未プレイ"]);
   if (sort) chips.push(["sort", sort === "time-asc" ? "時間が短い順" : "時間が長い順"]);
   const badge = chips.length;
@@ -282,7 +271,7 @@ export function GameListPage() {
             variant="outline"
             onClick={() => {
               const next = new URLSearchParams(draft);
-              for (const key of ["players", "owner", "played", "sort"]) next.delete(key);
+              for (const key of ["players", "owner", "played", "maxMinutes", "sort"]) next.delete(key);
               setDraft(next);
             }}
           >

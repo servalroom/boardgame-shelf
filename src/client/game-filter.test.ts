@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GameListItem } from "../shared/types";
-import { EMPTY_FILTER, filterGames, MAX_PLAYER_FILTER } from "./game-filter";
+import { EMPTY_FILTER, filterGames, MAX_PLAYER_FILTER, parseCriteria } from "./game-filter";
 
 function makeGame(overrides: Partial<GameListItem> = {}): GameListItem {
   return {
@@ -91,4 +91,15 @@ describe("filterGames", () => {
     const result = filterGames(games, { ...EMPTY_FILTER, players: 3, keyword: "カタン", ownerId: "owner-1" });
     expect(result.map((g) => g.id)).toEqual(["a"]);
   });
+});
+
+it("候補のリンクでは所要時間の上限が残り時間以内の作品だけを表示する", () => {
+  const fits = makeGame({ playTimeMin: 30, playTimeMax: 45 });
+  const games = [fits, makeGame({ playTimeMin: 30, playTimeMax: 60 }), makeGame({ playTimeMin: 10 })];
+  const filtered = (query: string) => filterGames(games, parseCriteria(new URLSearchParams(query)));
+  expect(filtered("maxMinutes=45")).toEqual([fits]);
+  expect(filtered("maxMinutes=44")).toEqual([]);
+  expect(filtered("maxMinutes=45&players=2")).toEqual([]);
+  for (const invalid of ["", "0", "-1", "1.5", "Infinity", "1e2"])
+    expect(filtered(`maxMinutes=${invalid}`)).toEqual(games);
 });
