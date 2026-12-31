@@ -5,6 +5,7 @@ import { handleDiscordInteraction } from "./discord/interactions";
 import type { Bindings } from "./env";
 import { createGame, deleteGame, getGame, listGames, listUsers, patchGame, updatePlayed } from "./routes/games";
 import { serveImage } from "./routes/img";
+import { layouts } from "./routes/layouts";
 import { me } from "./routes/me";
 import { deletePhoto, uploadGamePhoto } from "./routes/photos";
 import { scoreboard } from "./scoreboard/routes";
@@ -18,6 +19,7 @@ app.onError((err, c) => {
 
 app.get("/api/health", (c) => c.text("ok"));
 app.route("/api/score", scoreboard);
+app.route("/api/v1/layouts", layouts);
 
 app.get("/auth/login", login);
 app.get("/auth/callback", callback);

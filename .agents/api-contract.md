@@ -83,3 +83,20 @@ R2キー(`games/{game_id}/{uuid}.jpg`)は推測困難なため、実害は「URL
 - その他(D1/R2起因の想定外エラー)：`500 {"error": "..."}`(個別のtry/catchで握りつぶさずそのまま返す方針)
 
 エラーレスポンスの形は`{ error: string }`に統一する。
+
+## Boardgame Layouts 連携
+
+`https://cast.game.servalroom.com` の操作画面から `https://game.servalroom.com/api/v1/layouts` にアクセスする。Shelf にログインした同じブラウザで、追加ヘッダーなしの GET に `credentials: "include"` を指定する。Cookie は Shelf のホストにのみ送信する。WebSocket も同じ Origin とセッションを検証する。Origin 不一致は 403、未ログインまたはセッション失効は 401。通常の API には CORS を適用しない。
+
+| パス | 応答 |
+| --- | --- |
+| `/games` | 全作品の配列。各要素は `Game` の `id`、`title`、`minPlayers`、`maxPlayers`、`playTimeMin`、`playTimeMax`、`thumbnailUrl` のみ。画像は Shelf 基準の相対 URL または null |
+| `/rooms` | 観戦対象を選ぶための未発表の卓の配列。各要素は `roomId`、`matchId`、`roomName`、`title` |
+| `/rooms/:roomId/matches/:matchId` | `roomId`、`matchId`、`version`、`roomName`、`title`、`gameRound`、`low`、`live`、参加順の `players`。各参加者は `displayName`、`ready` を持ち、常時公開の場合だけ `points`（100倍の整数、未入力は null）を持つ |
+| `/rooms/:roomId/matches/:matchId/events` | WebSocket。指定した対戦の変更通知 `changed` だけを送る。発表・削除時は最後の通知の後にサーバーから切断する |
+
+1. 対戦を選んだら WebSocket の接続完了を待たず、選択した対戦を GET する。ブラウザからは WebSocket 接続失敗時の HTTP ステータスを確認できないため、接続に失敗したときや切断されたときも GET で状態を確認する。
+2. 接続直後、通知時、画面復帰時に再取得する。卓の期限切れは通知されないため、表示中は30秒ごとにも GET する。同じ対戦の新しい版だけを反映する。
+3. 通信断や認証失効時は得点と参加 QR を隠す。発表、対戦変更、卓の削除、期限切れは 410。401・403・410 では観戦を終了し、定期取得と再接続を止めてソケットを閉じる。再戦の観戦には新しい対戦を選び直す。
+
+QR のリンクは Shelf の `/`、`/games/:id`、`/?maxMinutes=N`、`/score/rooms/:roomId` を使う。N は残り時間を分単位で切り捨てた正の整数とする。

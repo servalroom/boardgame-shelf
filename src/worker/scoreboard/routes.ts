@@ -14,6 +14,7 @@ import { requireAuth, requireSameOrigin, type Variables } from "../auth/middlewa
 import { getGameById } from "../db";
 import type { Bindings } from "../env";
 
+import { events, readRoom } from "./room";
 import { insertTable } from "./table-names";
 
 export const scoreboard = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -35,13 +36,6 @@ function view(room: Room, user: User): Room {
   return { ...room, players: room.players.map((p) => (p.id === user.id ? p : { ...p, points: null })) };
 }
 
-async function readRoom(db: D1Database, id: string) {
-  const row = await db
-    .prepare("SELECT state, version, expires_at FROM score_rooms WHERE id=? AND expires_at>unixepoch()")
-    .bind(id)
-    .first<{ state: string; version: number; expires_at: number }>();
-  return row ? { ...(JSON.parse(row.state) as Match), version: row.version, expiresAt: row.expires_at } : null;
-}
 const gone = { error: "卓が削除されたか、有効期限が切れました" };
 const stale = { error: "卓が更新されました。内容を確認してもう一度操作してください" };
 const forbidden = { error: "オーナーまたは管理者のみ操作できます" };
@@ -156,9 +150,6 @@ scoreboard.get("/rooms/:id", async (c) => {
   const room = await readRoom(c.env.DB, c.req.param("id"));
   return room ? c.json(view(room, c.get("user"))) : c.json(gone, 404);
 });
-function events(env: Bindings, id: string) {
-  return env.SCORE_EVENTS.get(env.SCORE_EVENTS.idFromName(id));
-}
 scoreboard.get("/rooms/:id/display", async (c) => {
   const room = await readRoom(c.env.DB, c.req.param("id"));
   if (!room) return c.json(gone, 404);
@@ -187,7 +178,7 @@ scoreboard.get("/rooms/:id/events", async (c) => {
     return c.json({ error: "接続できません" }, 403);
   const id = c.req.param("id");
   if (!(await readRoom(c.env.DB, id))) return c.json(gone, 404);
-  return events(c.env, id).fetch(c.req.raw);
+  return events(c.env, id).fetch("https://events/", { headers: c.req.raw.headers });
 });
 
 scoreboard.post("/rooms/:id", async (c) => {
@@ -290,7 +281,9 @@ scoreboard.post("/rooms/:id", async (c) => {
       if (rename && (await readRoom(db, id))?.version === version) return c.json(taken, 409);
       continue;
     }
-    c.executionCtx.waitUntil(events(c.env, id).fetch("https://events/", { method: "POST" }));
+    const params = new URLSearchParams({ matchId: match.matchId });
+    if (deleting || match.endedAt !== null) params.set("end", "1");
+    c.executionCtx.waitUntil(events(c.env, id).fetch(`https://events/?${params}`, { method: "POST" }));
     if (deleting) return c.body(null, 204);
     return c.json(view({ ...match, version: version + 1, expiresAt: Math.floor(Date.now() / 1000) + 86400 }, user));
   }
