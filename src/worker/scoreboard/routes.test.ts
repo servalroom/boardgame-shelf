@@ -420,7 +420,7 @@ it("returns 409 exactly when a concurrent publication prevents manual removal", 
 });
 
 const layouts = "/api/layouts/v1";
-const origin = "https://layouts.servalroom.com";
+const origin = "https://cast.game.servalroom.com";
 const getLayout = (route: string, cookie = owner) =>
   authedFetch(layouts + route, cookie, { headers: { Origin: origin } });
 
@@ -429,7 +429,12 @@ it("会場への配信はログインと指定オリジンの両方を必要と�
   expect(res.status).toBe(401);
   expect(res.headers.get("Access-Control-Allow-Origin")).toBe(origin);
   expect(res.headers.get("Access-Control-Allow-Credentials")).toBe("true");
-  for (const other of ["null", `${origin}.example.com`, "http://layouts.servalroom.com"]) {
+  for (const other of [
+    "null",
+    "https://layouts.servalroom.com",
+    `${origin}.example.com`,
+    "http://cast.game.servalroom.com",
+  ]) {
     const denied = await authedFetch(`${layouts}/games`, owner, { headers: { Origin: other } });
     expect(denied.status).toBe(403);
     expect(denied.headers.has("Access-Control-Allow-Origin")).toBe(false);
@@ -499,6 +504,7 @@ it("会場には変更通知だけを送り、公開中の0点と未入力を区
   const ws = (from: string) =>
     authedFetch(`${layouts}${route}/events`, member, { headers: { Origin: from, Upgrade: "websocket" } });
   expect((await ws(ORIGIN)).status).toBe(403);
+  expect((await ws("https://layouts.servalroom.com")).status).toBe(403);
   const socket = (await ws(origin)).webSocket;
   if (!socket) throw Error("No WebSocket");
   socket.accept();

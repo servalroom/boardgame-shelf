@@ -5,7 +5,7 @@ import { listActiveGames } from "../db";
 import type { Bindings } from "../env";
 import { events, readRoom } from "../scoreboard/room";
 
-const origin = "https://layouts.servalroom.com";
+const origin = "https://cast.game.servalroom.com";
 export const layouts = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 // Cookie は Shelf にのみ送る。通常の API や更新操作には CORS を適用しない。
