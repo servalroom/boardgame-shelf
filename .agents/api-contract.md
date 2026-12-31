@@ -86,7 +86,7 @@ R2キー(`games/{game_id}/{uuid}.jpg`)は推測困難なため、実害は「URL
 
 ## Boardgame Layouts 連携
 
-`https://cast.game.servalroom.com` の操作画面から `https://game.servalroom.com/api/layouts/v1` にアクセスする。Shelf にログインした同じブラウザで、追加ヘッダーなしの GET に `credentials: "include"` を指定する。Cookie は Shelf のホストにのみ送信する。WebSocket も同じ Origin とセッションを検証する。Origin 不一致は 403、未ログインまたはセッション失効は 401。通常の API には CORS を適用しない。
+`https://cast.game.servalroom.com` の操作画面から `https://game.servalroom.com/api/v1/layouts` にアクセスする。Shelf にログインした同じブラウザで、追加ヘッダーなしの GET に `credentials: "include"` を指定する。Cookie は Shelf のホストにのみ送信する。WebSocket も同じ Origin とセッションを検証する。Origin 不一致は 403、未ログインまたはセッション失効は 401。通常の API には CORS を適用しない。
 
 | パス | 応答 |
 | --- | --- |

@@ -419,7 +419,7 @@ it("returns 409 exactly when a concurrent publication prevents manual removal", 
   }
 });
 
-const layouts = "/api/layouts/v1";
+const layouts = "/api/v1/layouts";
 const origin = "https://cast.game.servalroom.com";
 const getLayout = (route: string, cookie = owner) =>
   authedFetch(layouts + route, cookie, { headers: { Origin: origin } });

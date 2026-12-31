@@ -19,7 +19,7 @@ app.onError((err, c) => {
 
 app.get("/api/health", (c) => c.text("ok"));
 app.route("/api/score", scoreboard);
-app.route("/api/layouts/v1", layouts);
+app.route("/api/v1/layouts", layouts);
 
 app.get("/auth/login", login);
 app.get("/auth/callback", callback);
