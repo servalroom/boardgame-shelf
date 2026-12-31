@@ -12,3 +12,10 @@ export async function readRoom(db: D1Database, id: string) {
 export function events(env: Bindings, id: string) {
   return env.SCORE_EVENTS.get(env.SCORE_EVENTS.idFromName(id));
 }
+
+export const ended = { error: "観戦対象の対戦は終了しました" };
+
+export async function currentMatch(db: D1Database, roomId: string, matchId: string) {
+  const room = await readRoom(db, roomId);
+  return room?.matchId === matchId && room.endedAt === null ? room : null;
+}

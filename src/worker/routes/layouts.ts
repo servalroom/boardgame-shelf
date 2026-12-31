@@ -3,7 +3,7 @@ import type { Match } from "../../shared/scoreboard";
 import { requireAuth, type Variables } from "../auth/middleware";
 import { listActiveGames } from "../db";
 import type { Bindings } from "../env";
-import { events, readRoom } from "../scoreboard/room";
+import { currentMatch, ended, events } from "../scoreboard/room";
 
 const origin = "https://cast.game.servalroom.com";
 export const layouts = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -48,13 +48,6 @@ layouts.get("/rooms", async (c) => {
 });
 
 const matchPath = "/rooms/:roomId/matches/:matchId";
-const ended = { error: "観戦対象の対戦は終了しました" };
-
-async function currentMatch(db: D1Database, roomId: string, matchId: string) {
-  const room = await readRoom(db, roomId);
-  return room?.matchId === matchId && room.endedAt === null ? room : null;
-}
-
 layouts.get(matchPath, async (c) => {
   const { roomId, matchId } = c.req.param();
   const room = await currentMatch(c.env.DB, roomId, matchId);
@@ -79,6 +72,6 @@ layouts.get(matchPath, async (c) => {
 layouts.get(`${matchPath}/events`, async (c) => {
   if (c.req.header("Upgrade")?.toLowerCase() !== "websocket") return c.json({ error: "接続できません" }, 400);
   const { roomId, matchId } = c.req.param();
-  if (!(await currentMatch(c.env.DB, roomId, matchId))) return c.json(ended, 410);
-  return events(c.env, roomId).fetch(c.req.raw);
+  const params = new URLSearchParams({ roomId, matchId });
+  return events(c.env, roomId).fetch(`https://events/?${params}`, { headers: c.req.raw.headers });
 });

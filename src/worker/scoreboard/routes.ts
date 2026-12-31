@@ -178,7 +178,7 @@ scoreboard.get("/rooms/:id/events", async (c) => {
     return c.json({ error: "接続できません" }, 403);
   const id = c.req.param("id");
   if (!(await readRoom(c.env.DB, id))) return c.json(gone, 404);
-  return events(c.env, id).fetch(c.req.raw);
+  return events(c.env, id).fetch("https://events/", { headers: c.req.raw.headers });
 });
 
 scoreboard.post("/rooms/:id", async (c) => {
@@ -281,7 +281,9 @@ scoreboard.post("/rooms/:id", async (c) => {
       if (rename && (await readRoom(db, id))?.version === version) return c.json(taken, 409);
       continue;
     }
-    c.executionCtx.waitUntil(events(c.env, id).fetch("https://events/", { method: "POST" }));
+    const params = new URLSearchParams({ matchId: match.matchId });
+    if (deleting || match.endedAt !== null) params.set("end", "1");
+    c.executionCtx.waitUntil(events(c.env, id).fetch(`https://events/?${params}`, { method: "POST" }));
     if (deleting) return c.body(null, 204);
     return c.json(view({ ...match, version: version + 1, expiresAt: Math.floor(Date.now() / 1000) + 86400 }, user));
   }

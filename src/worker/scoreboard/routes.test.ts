@@ -4,6 +4,7 @@ import type { Action, Room, RoomSummary, Summary } from "../../shared/scoreboard
 import { otherScores, parsePoints, winners } from "../../shared/scoreboard";
 import type { Bindings } from "../env";
 import { authedFetch, createUser, ORIGIN } from "../test-helpers";
+import { events } from "./room";
 import { friends } from "./table-names";
 
 const api = "/api/score";
@@ -517,4 +518,52 @@ it("会場には変更通知だけを送り、公開中の0点と未入力を区
   await act(member, { type: "join" });
   await act(owner, { type: "score", value: "0" });
   expect(await (await getLayout(route)).json()).toMatchObject({ players: [{ points: 0 }, { points: null }] });
+});
+
+it.each(["publish", "delete"] as const)("会場は %s の最後の通知で切断し、卓の購読は維持する", async (type) => {
+  const { act, url } = await setup();
+  await act(owner, { type: "join" });
+  const room = await act(owner, { type: "score", value: "4" });
+  const path = `${layouts}/rooms/${room.roomId}/matches/${room.matchId}/events`;
+  const connect = () => authedFetch(path, member, { headers: { Origin: origin, Upgrade: "websocket" } });
+  const cast = (await connect()).webSocket;
+  const shelf = (await authedFetch(`${url}/events`, member, { headers: { Origin: ORIGIN, Upgrade: "websocket" } }))
+    .webSocket;
+  if (!cast || !shelf) throw Error("No WebSocket");
+  cast.accept();
+  shelf.accept();
+  const messages: unknown[] = [];
+  cast.addEventListener("message", (event) => {
+    messages.push(event.data);
+  });
+  // 同じ卓の別対戦の通知が遅れて届いても、会場側には流さない。
+  await events(env as unknown as Bindings, room.roomId).fetch("https://events/?matchId=previous", { method: "POST" });
+  const closed = new Promise<number>((resolve) =>
+    cast.addEventListener("close", (event) => resolve(event.code), { once: true }),
+  );
+  await act(owner, { type }, room, type === "delete" ? 204 : 200);
+  expect(await closed).toBe(1000);
+  expect(messages).toEqual(["changed"]);
+  expect((await connect()).status).toBe(410);
+  if (type === "publish") {
+    const next = new Promise((resolve) =>
+      shelf.addEventListener("message", (event) => resolve(event.data), { once: true }),
+    );
+    await act(owner, { type: "rematch" });
+    expect(await next).toBe("changed");
+    expect((await connect()).status).toBe(410);
+  }
+  shelf.close();
+});
+
+it("卓が期限切れなら会場の定期取得と再接続の両方を拒否する", async () => {
+  const { read } = await setup();
+  const { roomId, matchId } = await read();
+  const path = `/rooms/${roomId}/matches/${matchId}`;
+  await db.prepare("UPDATE score_rooms SET expires_at=unixepoch() WHERE id=?").bind(roomId).run();
+  expect((await getLayout(path)).status).toBe(410);
+  const res = await authedFetch(`${layouts}${path}/events`, member, {
+    headers: { Origin: origin, Upgrade: "websocket" },
+  });
+  expect(res.status).toBe(410);
 });
