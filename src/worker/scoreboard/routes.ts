@@ -75,6 +75,19 @@ scoreboard.get("/rooms", async (c) => {
     })),
   );
 });
+scoreboard.get("/categories", async (c) => {
+  const game = c.req.query("game");
+  if (!game) return c.json({ error: "ゲームを指定してください" }, 400);
+  const categories = await c.env.DB.prepare(
+    `SELECT json_extract(state,'$.categories') AS categories FROM score_matches
+     WHERE game_id=? AND json_array_length(state,'$.categories')>0
+     ORDER BY ended_at DESC,rowid DESC LIMIT 1`,
+  )
+    .bind(game)
+    .first<string>("categories");
+  return c.json(categories ? JSON.parse(categories) : []);
+});
+
 scoreboard.get("/results", async (c) => {
   const { game, room, q = "", page = "0" } = c.req.query();
   const where: string[] = [];

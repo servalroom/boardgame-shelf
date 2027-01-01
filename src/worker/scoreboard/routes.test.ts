@@ -782,3 +782,26 @@ it("発表までは本人の入力画面だけに内訳を返し、発表後に�
   await act(owner, { type: "score", value: "1" });
   expect(await (await authedFetch(`${api}/results/${matchId}`, admin)).json()).toMatchObject(expected);
 });
+
+it("同じ登録ゲームの発表済み履歴から最後に使った得点項目だけを返す", async () => {
+  const { id } = await (await post("/api/games", owner, { title: "航路", minPlayers: 1 })).json<{ id: string }>();
+  const names = async (game = id) => (await authedFetch(`${api}/categories?game=${game}`, member)).json();
+  expect((await authedFetch(`${api}/categories`, member)).status).toBe(400);
+  for (const categories of [
+    ["港", "船"],
+    ["船", "減点"],
+  ]) {
+    const { act } = await setup({ gameId: id, categories });
+    await act(owner, { type: "join" });
+    await act(owner, { type: "score", breakdown: ["2", "-1"] });
+    expect(await names()).not.toEqual(categories);
+    await act(owner, { type: "publish" });
+    expect(await names()).toEqual(categories);
+  }
+  const { act } = await setup({ gameId: id });
+  await act(owner, { type: "join" });
+  await act(owner, { type: "score", value: "5" });
+  await act(owner, { type: "publish" });
+  expect(await names()).toEqual(["船", "減点"]);
+  expect(await names("other")).toEqual([]);
+});

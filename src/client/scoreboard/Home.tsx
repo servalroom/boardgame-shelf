@@ -343,10 +343,23 @@ function Choice({
   );
 }
 
-function ScoringRules() {
+function ScoringRules({ gameId }: { gameId?: string }) {
   const [live, setLive] = useState(false);
   const [itemized, setItemized] = useState(false);
-  const [names, setNames] = useState("");
+  const [names, setNames] = useState<string>();
+  useEffect(() => {
+    if (!gameId || !itemized || names !== undefined) return;
+    const controller = new AbortController();
+    request<string[]>(`${api}/categories?game=${encodeURIComponent(gameId)}`, { signal: controller.signal })
+      .then((items) => {
+        // 履歴の取得中に入力された内容を上書きしない。
+        if (!controller.signal.aborted) setNames((draft) => draft ?? items.join("\n"));
+      })
+      .catch(() => {
+        // 履歴が取得できなくても新しい項目を入力できる。
+      });
+    return () => controller.abort();
+  }, [gameId, itemized, names]);
   return (
     <>
       <Choice label="得点の公開" name="live" choices={["最後に公開", "常時公開"]} onChoose={(i) => setLive(i === 1)} />
@@ -372,7 +385,7 @@ function ScoringRules() {
                 required
                 aria-label="得点項目"
                 aria-describedby="category-help"
-                value={names}
+                value={names ?? ""}
                 onChange={(e) => setNames(e.target.value)}
               />
             </>
@@ -598,7 +611,7 @@ export function GameForm({
       {(manual || selected) && (
         <>
           <Choice label="勝利条件" name="low" choices={["高い方が勝ち", "低い方が勝ち"]} />
-          <ScoringRules />
+          <ScoringRules key={selection} gameId={selected?.id} />
           <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-muted">
             <li>
               <b>最後に公開</b>では、発表まで自分の得点だけが見えます。
