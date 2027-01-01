@@ -3,7 +3,7 @@ import type { Match } from "../../shared/scoreboard";
 import { requireAuth, type Variables } from "../auth/middleware";
 import { listActiveGames } from "../db";
 import type { Bindings } from "../env";
-import { currentMatch, ended, events } from "../scoreboard/room";
+import { ended, events, readRoom } from "../scoreboard/room";
 
 const origin = "https://cast.game.servalroom.com";
 export const layouts = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -50,22 +50,45 @@ layouts.get("/rooms", async (c) => {
 const matchPath = "/rooms/:roomId/matches/:matchId";
 layouts.get(matchPath, async (c) => {
   const { roomId, matchId } = c.req.param();
-  const room = await currentMatch(c.env.DB, roomId, matchId);
+  const follow = c.req.query("follow") === "1";
+  const room = await readRoom(c.env.DB, roomId);
   if (!room) return c.json(ended, 410);
-  const { version, title, low, live } = room;
+  let selected: Match = room;
+  let nextMatchId: string | null = null;
+  const previous = room.matchId !== matchId;
+  if (previous || room.endedAt !== null) {
+    // 発表直後に再戦が始まった場合も、同じ卓の直前の対戦だけを対象とする。
+    if (!follow || (previous && room.endedAt !== null)) return c.json(ended, 410);
+    const state = await c.env.DB.prepare("SELECT state FROM score_matches WHERE id=? AND room_id=? AND round=?")
+      .bind(matchId, roomId, previous ? room.round - 1 : room.round)
+      .first<string>("state");
+    if (!state) return c.json(ended, 410);
+    selected = JSON.parse(state) as Match;
+    const sameGame =
+      selected.gameId === null
+        ? room.gameId === null && selected.title === room.title
+        : selected.gameId === room.gameId;
+    if (!sameGame || selected.endedAt === null) return c.json(ended, 410);
+    if (previous) nextMatchId = room.matchId;
+  }
+  const { title, low, live, endedAt, gameId } = selected;
+
   return c.json({
     roomId,
     matchId,
-    version,
+    version: room.version,
     title,
     low,
     live,
-    roomName: room.roomName ?? "スコアボード",
-    gameRound: room.gameRound ?? room.round,
-    // 参加順のまま返す。「最後に公開」では本人の点数も送らない。
-    players: room.players.map(({ displayName, ready, points }) =>
-      live ? { displayName, ready, points } : { displayName, ready },
-    ),
+    roomName: selected.roomName ?? "スコアボード",
+    gameRound: selected.gameRound ?? selected.round,
+    ...(follow ? { gameId, endedAt, nextMatchId } : {}),
+    players: selected.players.map(({ displayName, ready, points, avatarUrl }) => ({
+      displayName,
+      ready,
+      ...(follow ? { avatarUrl } : {}),
+      ...(live || endedAt !== null ? { points } : {}),
+    })),
   });
 });
 

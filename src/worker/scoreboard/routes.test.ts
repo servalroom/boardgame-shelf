@@ -567,3 +567,45 @@ it("卓が期限切れなら会場の定期取得と再接続の両方を拒否�
   });
   expect(res.status).toBe(410);
 });
+
+it("会場は発表後にだけ全得点を取得し、同じ作品の直後の再戦だけを追える", async () => {
+  const { act } = await setup();
+  await act(owner, { type: "join" });
+  const room = await act(owner, { type: "score", value: "0" });
+  const path = `/rooms/${room.roomId}/matches/${room.matchId}?follow=1`;
+  expect(await (await getLayout(path)).json()).toMatchObject({ gameId: null, endedAt: null, nextMatchId: null });
+
+  const before = await (await getLayout(path)).json<{ players: unknown[] }>();
+  expect(before.players).toEqual([{ displayName: "owner", ready: true, avatarUrl: null }]);
+  const published = await act(owner, { type: "publish" });
+  await act(owner, { type: "rename", roomName: "新しい卓名" });
+  expect(await (await getLayout(path, member)).json()).toMatchObject({
+    roomName: room.roomName,
+    endedAt: published.endedAt,
+    players: [{ points: 0 }],
+  });
+  const next = await act(owner, { type: "rematch" });
+  expect(await (await getLayout(path)).json()).toMatchObject({
+    matchId: room.matchId,
+    roomName: room.roomName,
+    nextMatchId: next.matchId,
+    players: [{ points: 0 }],
+  });
+  await act(owner, { type: "score", value: "3" });
+  await act(owner, { type: "publish" });
+  expect((await getLayout(path)).status).toBe(410);
+  await act(owner, { type: "changeGame", title: "別作品", gameId: null, low: false, live: false });
+  expect((await getLayout(path.replace(room.matchId, next.matchId))).status).toBe(410);
+});
+
+it("会場の作品照合には登録した作品のIDを使い、同名の手入力には追従しない", async () => {
+  const { id } = await (await post("/api/games", owner, { title: "同名", minPlayers: 2 })).json<{ id: string }>();
+  const { act } = await setup({ gameId: id });
+  await act(owner, { type: "join" });
+  const room = await act(owner, { type: "score", value: "-1.25" });
+  const path = `/rooms/${room.roomId}/matches/${room.matchId}?follow=1`;
+  expect(await (await getLayout(path)).json()).toMatchObject({ gameId: id });
+  await act(owner, { type: "publish" });
+  await act(owner, { type: "changeGame", title: room.title, gameId: null, low: false, live: false });
+  expect((await getLayout(path)).status).toBe(410);
+});
