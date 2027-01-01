@@ -13,9 +13,15 @@ export function events(env: Bindings, id: string) {
   return env.SCORE_EVENTS.get(env.SCORE_EVENTS.idFromName(id));
 }
 
+export const gone = { error: "卓が削除されたか、有効期限が切れました" };
 export const ended = { error: "観戦対象の対戦は終了しました" };
 
 export async function currentMatch(db: D1Database, roomId: string, matchId: string) {
   const room = await readRoom(db, roomId);
   return room?.matchId === matchId && room.endedAt === null ? room : null;
+}
+
+// 卓ごとの通知とは別に、会場の操作画面だけを束ねる。
+export function venueEvents(env: Bindings) {
+  return events(env, "venue-watch");
 }

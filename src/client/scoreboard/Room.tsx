@@ -11,6 +11,7 @@ import {
   winners,
 } from "../../shared/scoreboard";
 import type { User } from "../../shared/types";
+import { ApiError, request } from "../api";
 import { useAuth } from "../auth-context";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/dads/Button";
@@ -145,16 +146,62 @@ export function ResultPage() {
   );
 }
 
-function Invite() {
+function Cast({ room }: { room: Room }) {
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState("");
+  async function send() {
+    setSending(true);
+    setNotice("");
+    try {
+      const { sent } = await request<{ sent: boolean }>(`${api}/rooms/${room.roomId}/matches/${room.matchId}/venue`, {
+        method: "POST",
+        signal: AbortSignal.timeout(10000),
+      });
+      setNotice(sent ? "会場の操作画面に送りました" : "会場の操作画面が接続されていません");
+    } catch (error) {
+      setNotice(
+        error instanceof ApiError && [403, 404, 409].includes(error.status)
+          ? error.message
+          : "送信できませんでした。もう一度お試しください",
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <div className="mt-5 flex flex-col items-center gap-3 border-t border-line pt-5">
+      <Button variant="outline" type="button" disabled={sending} onClick={send}>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-6 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <path d="M12 17v4M7 21h10" />
+        </svg>
+        {sending ? "送信中…" : "会場に映す"}
+      </Button>
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Invite({ cast }: { cast?: Room }) {
   const [hint, setHint] = useState("");
   const url = location.origin + location.pathname.replace(/\/$/, "");
-  const displayUrl = `${url}/display`;
-  async function copy(link: string) {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(link);
-      setHint(link === url ? "コピーしました" : "観戦用リンクをコピーしました");
+      await navigator.clipboard.writeText(url);
+      setHint("コピーしました");
     } catch {
-      setHint(`次のURLをコピーしてください　${link}`);
+      setHint(`次のURLをコピーしてください　${url}`);
     }
   }
   return (
@@ -182,34 +229,14 @@ function Invite() {
         >
           共有
         </Button>
-        <Button variant="outline" type="button" onClick={() => copy(url)}>
+        <Button variant="outline" type="button" onClick={copy}>
           リンクをコピー
         </Button>
-      </div>
-      <div className="mt-5 flex flex-col items-center gap-3 border-t border-line pt-5">
-        <Button asChild variant="outline">
-          <a href={displayUrl} target="_blank" rel="noopener noreferrer">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="size-6 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <rect x="2" y="3" width="20" height="14" rx="2" />
-              <path d="M12 17v4M7 21h10" />
-            </svg>
-            観戦画面を開く（別タブ）
-          </a>
-        </Button>
-        <button className="text-link min-h-11" type="button" onClick={() => copy(displayUrl)}>
-          観戦用リンクをコピー
-        </button>
       </div>
       <p className="text-sm wrap-anywhere" role="status">
         {hint}
       </p>
+      {cast && <Cast key={cast.matchId} room={cast} />}
     </section>
   );
 }
@@ -571,7 +598,7 @@ function RoomView({ id }: { id: string }) {
       ) : (
         <InProgress key={room.matchId} room={room} user={user} act={act} busy={busy} />
       )}
-      <Invite />
+      <Invite cast={room.owner.id === user.id && room.endedAt === null ? room : undefined} />
       <Link
         state={{ from: "room" }}
         className="block text-link text-sm font-medium"
