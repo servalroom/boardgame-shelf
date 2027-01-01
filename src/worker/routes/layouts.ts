@@ -25,7 +25,7 @@ layouts.use(
 layouts.get("/games", async (c) => {
   const games = await listActiveGames(c.env.DB);
   return c.json(
-    games.map(({ id, title, minPlayers, maxPlayers, playTimeMin, playTimeMax, thumbnailUrl }) => ({
+    games.map(({ id, title, minPlayers, maxPlayers, playTimeMin, playTimeMax, thumbnailUrl, createdAt }) => ({
       id,
       title,
       minPlayers,
@@ -33,6 +33,7 @@ layouts.get("/games", async (c) => {
       playTimeMin,
       playTimeMax,
       thumbnailUrl,
+      createdAt,
     })),
   );
 });

@@ -450,9 +450,9 @@ it("会場への配信はログインと指定オリジンの両方を必要と�
 });
 
 it("会場用の作品に所有者や個人の記録、メモを含めない", async () => {
-  const { id } = await (
+  const { id, createdAt } = await (
     await post("/api/games", owner, { title: "潮風", minPlayers: 2, note: "非公開", playTimeMax: 45 })
-  ).json<{ id: string }>();
+  ).json<{ id: string; createdAt: number }>();
   const res = await getLayout("/games", member);
   expect(res.headers.get("Cache-Control")).toContain("no-store");
   expect(await res.json()).toContainEqual({
@@ -463,6 +463,7 @@ it("会場用の作品に所有者や個人の記録、メモを含めない", a
     playTimeMin: null,
     playTimeMax: 45,
     thumbnailUrl: null,
+    createdAt,
   });
   await authedFetch(`/api/games/${id}`, owner, { method: "DELETE" });
   expect(await (await getLayout("/games")).json()).not.toContainEqual(expect.objectContaining({ id }));

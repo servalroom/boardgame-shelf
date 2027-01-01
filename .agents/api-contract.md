@@ -90,7 +90,7 @@ R2キー(`games/{game_id}/{uuid}.jpg`)は推測困難なため、実害は「URL
 
 | パス | 応答 |
 | --- | --- |
-| `/games` | 全作品の配列。各要素は `Game` の `id`、`title`、`minPlayers`、`maxPlayers`、`playTimeMin`、`playTimeMax`、`thumbnailUrl` のみ。画像は Shelf 基準の相対 URL または null |
+| `/games` | 全作品の配列。各要素は `Game` の `id`、`title`、`minPlayers`、`maxPlayers`、`playTimeMin`、`playTimeMax`、`thumbnailUrl`、`createdAt`（登録日時、Unix 秒）のみ。画像は Shelf 基準の相対 URL または null |
 | `/rooms` | 観戦対象を選ぶための未発表の卓の配列。各要素は `roomId`、`matchId`、`roomName`、`title` |
 | `/rooms/:roomId/matches/:matchId` | `roomId`、`matchId`、`version`、`roomName`、`title`、`gameRound`、`low`、`live`、参加順の `players`。各参加者は `displayName`、`ready` を持ち、常時公開の場合だけ `points`（100倍の整数、未入力は null）を持つ |
 | `/rooms/:roomId/matches/:matchId/events` | WebSocket。指定した対戦の変更通知 `changed` だけを送る。発表・削除時は最後の通知の後にサーバーから切断する |
