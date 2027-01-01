@@ -169,8 +169,19 @@ function Cast({ room }: { room: Room }) {
     }
   }
   return (
-    <>
-      <Button variant="solid-fill" type="button" disabled={sending} onClick={send}>
+    <div className="mt-5 flex flex-col items-center gap-3 border-t border-line pt-5">
+      <Button variant="outline" type="button" disabled={sending} onClick={send}>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          className="size-6 shrink-0"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+        >
+          <rect x="2" y="3" width="20" height="14" rx="2" />
+          <path d="M12 17v4M7 21h10" />
+        </svg>
         {sending ? "送信中…" : "会場に映す"}
       </Button>
       {notice && (
@@ -178,20 +189,19 @@ function Cast({ room }: { room: Room }) {
           {notice}
         </p>
       )}
-    </>
+    </div>
   );
 }
 
 function Invite({ cast }: { cast?: Room }) {
   const [hint, setHint] = useState("");
   const url = location.origin + location.pathname.replace(/\/$/, "");
-  const displayUrl = `${url}/display`;
-  async function copy(link: string) {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(link);
-      setHint(link === url ? "コピーしました" : "観戦用リンクをコピーしました");
+      await navigator.clipboard.writeText(url);
+      setHint("コピーしました");
     } catch {
-      setHint(`次のURLをコピーしてください　${link}`);
+      setHint(`次のURLをコピーしてください　${url}`);
     }
   }
   return (
@@ -219,35 +229,14 @@ function Invite({ cast }: { cast?: Room }) {
         >
           共有
         </Button>
-        <Button variant="outline" type="button" onClick={() => copy(url)}>
+        <Button variant="outline" type="button" onClick={copy}>
           リンクをコピー
         </Button>
-      </div>
-      <div className="mt-5 flex flex-col items-center gap-3 border-t border-line pt-5">
-        {cast && <Cast key={cast.matchId} room={cast} />}
-        <Button asChild variant="outline">
-          <a href={displayUrl} target="_blank" rel="noopener noreferrer">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              className="size-6 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <rect x="2" y="3" width="20" height="14" rx="2" />
-              <path d="M12 17v4M7 21h10" />
-            </svg>
-            観戦画面を開く（別タブ）
-          </a>
-        </Button>
-        <button className="text-link min-h-11" type="button" onClick={() => copy(displayUrl)}>
-          観戦用リンクをコピー
-        </button>
       </div>
       <p className="text-sm wrap-anywhere" role="status">
         {hint}
       </p>
+      {cast && <Cast key={cast.matchId} room={cast} />}
     </section>
   );
 }
