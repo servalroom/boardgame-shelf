@@ -1,8 +1,8 @@
 import type { User } from "./types";
 
 export type Profile = Pick<User, "id" | "displayName" | "avatarUrl">;
-export type Player = Profile & { ready: boolean; points: number | null };
-export type GameSettings = { title: string; gameId: string | null; low: boolean; live: boolean };
+export type Player = Profile & { ready: boolean; points: number | null; breakdown?: number[] };
+export type GameSettings = { title: string; gameId: string | null; low: boolean; live: boolean; categories?: string[] };
 export type Match = GameSettings & {
   roomName?: string;
   gameRound?: number;
@@ -14,7 +14,7 @@ export type Match = GameSettings & {
   endedAt: number | null;
 };
 export type Room = Match & { version: number; expiresAt: number };
-export type DisplayPlayer = Omit<Player, "id">;
+export type DisplayPlayer = Omit<Player, "id" | "breakdown">;
 export type DisplayRoom = Pick<Room, "matchId" | "title" | "low" | "live" | "endedAt" | "version"> & {
   roomName: string;
   gameRound: number;
@@ -29,7 +29,7 @@ export type Summary = Pick<
 };
 export type RoomSummary = Summary &
   Pick<Match, "gameId"> & {
-    players: Omit<Player, "points">[];
+    players: Omit<Player, "points" | "breakdown">[];
     version: number;
     recent: Pick<Match, "title" | "matchId" | "gameRound" | "round">[];
   };
@@ -38,7 +38,8 @@ export type Action =
   | ({ type: "changeGame" } & GameSettings)
   | { type: "rename"; roomName: string }
   | { type: "remove"; id: string }
-  | { type: "score"; value: string };
+  | { type: "score"; value: string }
+  | { type: "score"; breakdown: string[] };
 
 export function canManage(room: Pick<Match, "owner">, user: User) {
   return user.role === "admin" || room.owner.id === user.id;
@@ -61,6 +62,27 @@ export function parsePoints(input: unknown) {
   const [whole, decimal = ""] = input.split(".");
   return Number(whole + decimal.padEnd(2, "0"));
 }
+export function parseCategories(input: unknown) {
+  if (!Array.isArray(input) || input.length < 2 || input.length > 8) return null;
+  const names = input.map((value) => (typeof value === "string" ? value.trim() : ""));
+  if (names.some((name) => !name || name.length > 24) || new Set(names).size !== names.length) return null;
+  return names;
+}
+
+export function parseBreakdown(input: unknown, count: number) {
+  if (!Array.isArray(input) || input.length !== count || count < 2 || count > 8) return null;
+  const breakdown: number[] = [];
+  let points = 0;
+  for (const entry of input) {
+    const value = parsePoints(entry);
+    if (value === null) return null;
+    breakdown.push(value);
+    points += value;
+  }
+  // 合計も直接入力と同じ整数12桁・小数2桁に収める。
+  return Math.abs(points) < 100_000_000_000_000 ? { points, breakdown } : null;
+}
+
 type Scores<T> = Pick<Match, "endedAt" | "low"> & { players: T[] };
 export function winners<T extends DisplayPlayer>(match: Scores<T>): T[] {
   if (!match.endedAt) return [];

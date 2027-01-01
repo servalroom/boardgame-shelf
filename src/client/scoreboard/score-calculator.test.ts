@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { calculateScore } from "./score-calculator";
+import { calculateBreakdown, calculateScore, categoryLines } from "./score-calculator";
 
 it("applies each operator to the number just entered", () => {
   const ten = calculateScore(null, "10").add;
@@ -26,4 +26,30 @@ it("rejects expressions, invalid inputs and totals beyond the score limits", () 
   }
   expect(calculateScore(99999999999999, "0.01").add).toBeNull();
   expect(calculateScore(-99999999999999, "0.01").subtract).toBeNull();
+});
+
+it("keeps the reveal order, trims names, and rejects missing or repeated categories", () => {
+  expect(categoryLines(" 航路 \n 港 \n減点\n")).toEqual(["航路", "港", "減点"]);
+  for (const text of [
+    "港",
+    "港\n  \n航路",
+    "港\n 港 ",
+    `港\n${"a".repeat(25)}`,
+    Array.from({ length: 9 }, (_, i) => i).join("\n"),
+  ]) {
+    expect(categoryLines(text)).toBeNull();
+  }
+});
+
+it("sums all categories in hundredths without treating blank as zero", () => {
+  expect(calculateBreakdown(["１．２５", " 0 ", "−０．０５"], 3)).toEqual({
+    breakdown: ["1.25", "0", "-0.05"],
+    total: 120,
+    invalid: [false, false, false],
+    overflow: false,
+  });
+  expect(calculateBreakdown(["0", "0"], 2).total).toBe(0);
+  expect(calculateBreakdown(["1", ""], 2).total).toBeNull();
+  expect(calculateBreakdown(["1", "0.001"], 2).invalid).toEqual([false, true]);
+  expect(calculateBreakdown(["999999999999.99", "0.01"], 2).overflow).toBe(true);
 });

@@ -7,6 +7,7 @@ import {
   canManage,
   type Match,
   otherScores,
+  type Player,
   type Room,
   winners,
 } from "../../shared/scoreboard";
@@ -18,7 +19,7 @@ import { Button } from "../components/dads/Button";
 import { Input } from "../components/dads/Input";
 import { Confetti, useCelebration } from "./Confetti";
 import { api, card, dateLabel, Frame, GameForm, roomLabel, useData } from "./Home";
-import { calculateScore } from "./score-calculator";
+import { calculateBreakdown, calculateScore } from "./score-calculator";
 import { useRoom } from "./useRoom";
 
 function Rename({ room, act, busy }: Pick<Controls, "room" | "act" | "busy">) {
@@ -100,6 +101,26 @@ function Results({ match }: { match: Match }) {
             </li>
           ))}
         </ul>
+      )}
+      {match.endedAt && match.categories && (
+        <details className={card}>
+          <summary className="font-bold text-action">得点の内訳</summary>
+          {[...first, ...rest].map((p) => (
+            <div key={p.id} className="mt-4">
+              <h3 className="font-bold wrap-anywhere">{p.displayName}</h3>
+              <dl className="mt-1 divide-y divide-line text-sm">
+                {match.categories?.map((name, i) => (
+                  <div key={name} className="flex justify-between gap-3 py-1">
+                    <dt className="wrap-anywhere">{name}</dt>
+                    <dd className="shrink-0 tabular-nums">
+                      {p.breakdown?.[i] == null ? "—" : `${p.breakdown[i] / 100} 点`}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </details>
       )}
     </>
   );
@@ -242,6 +263,83 @@ function Invite({ cast }: { cast?: Room }) {
 }
 
 type Controls = { room: Room; user: User; act: (a: Action) => Promise<boolean>; busy: boolean };
+type PlayerControls = Pick<Controls, "busy" | "act"> & { me: Player };
+
+function ConfirmedScore({ me, busy, act }: PlayerControls) {
+  return (
+    <div className={`${card} flex items-center justify-between gap-2`}>
+      <div>
+        あなたの得点 <b>{Number(me.points) / 100} 点</b>
+      </div>
+      <Button variant="outline" type="button" disabled={busy} onClick={() => act({ type: "edit" })}>
+        修正する
+      </Button>
+    </div>
+  );
+}
+
+function BreakdownInput({ me, categories, busy, act }: PlayerControls & { categories: string[] }) {
+  const [values, setValues] = useState(() => categories.map(() => ""));
+  // 他の端末で確定した内訳も、確定を取り消す直前の状態で手元に残す。
+  useEffect(() => {
+    if (me.breakdown) setValues(me.breakdown.map((n) => String(n / 100)));
+  }, [me.breakdown]);
+  if (me.ready) return <ConfirmedScore me={me} busy={busy} act={act} />;
+  const { total, breakdown, invalid, overflow } = calculateBreakdown(values, categories.length);
+  function update(i: number, value: string) {
+    setValues(values.map((v, index) => (index === i ? value : v)));
+  }
+  return (
+    <form
+      className={card}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (total !== null && !busy) act({ type: "score", breakdown });
+      }}
+    >
+      <h2 className="flex items-center gap-3 font-bold wrap-anywhere">
+        <Avatar person={me} />
+        {me.displayName} の得点
+      </h2>
+      <div className="my-3 space-y-2">
+        {categories.map((name, i) => (
+          <div key={name} className="flex items-center gap-2">
+            <label className="flex-1 min-w-0 text-sm font-medium wrap-anywhere" htmlFor={`score-${i}`}>
+              {name}
+            </label>
+            <Input
+              id={`score-${i}`}
+              className="w-1/2 text-right tabular-nums"
+              aria-describedby={invalid[i] || overflow ? "score-help" : undefined}
+              isError={invalid[i]}
+              required
+              type="text"
+              autoComplete="off"
+              placeholder="点数"
+              disabled={busy}
+              value={values[i]}
+              onChange={(e) => update(i, e.target.value)}
+            />
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <output className="min-w-0 text-lg font-bold text-action wrap-anywhere">
+          合計 {total === null ? "—" : total / 100} 点
+        </output>
+        <Button type="submit" variant="solid-fill" className="shrink-0" disabled={busy || total === null}>
+          確定
+        </Button>
+      </div>
+      {(invalid.includes(true) || overflow) && (
+        <p id="score-help" role="alert" className="mt-2 text-sm leading-6 text-danger">
+          {overflow ? "合計点が入力できる範囲を超えています。" : "整数12桁、小数2桁以内で点数を入力してください。"}
+        </p>
+      )}
+    </form>
+  );
+}
+
 function ScoreInput({ room, user, busy, act }: Controls) {
   const me = room.players.find((p) => p.id === user.id);
   const field = useRef<HTMLInputElement>(null);
@@ -273,17 +371,7 @@ function ScoreInput({ room, user, busy, act }: Controls) {
         </p>
       </div>
     );
-  if (me.ready && !room.live)
-    return (
-      <div className={`${card} flex items-center justify-between gap-2`}>
-        <div>
-          あなたの得点 <b>{Number(me.points) / 100} 点</b>
-        </div>
-        <Button variant="outline" type="button" disabled={busy} onClick={() => act({ type: "edit" })}>
-          修正する
-        </Button>
-      </div>
-    );
+  if (me.ready && !room.live) return <ConfirmedScore me={me} busy={busy} act={act} />;
   const total = totals.at(-1) ?? null;
   const { add, subtract, save, invalid } = calculateScore(total, value);
   function apply(next: number | null) {
@@ -453,7 +541,11 @@ function InProgress(props: Controls) {
   const advance = canAdvance(room, user);
   return (
     <>
-      <ScoreInput key={playing ? "player" : "spectator"} {...props} />
+      {playing && room.categories && !room.live ? (
+        <BreakdownInput key={playing.id} me={playing} categories={room.categories} busy={busy} act={act} />
+      ) : (
+        <ScoreInput key={playing ? "player" : "spectator"} {...props} />
+      )}
       <section className={card}>
         <h2 className="font-bold">
           入力済み　{room.players.length - waiting.length} / {room.players.length} 人
