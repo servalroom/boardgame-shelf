@@ -5,6 +5,8 @@ import {
   type DisplayRoom,
   type Match,
   type Profile,
+  parseBreakdown,
+  parseCategories,
   parsePoints,
   type Room,
   type Summary,
@@ -28,12 +30,15 @@ scoreboard.use(
   },
 );
 
-function profile({ id, displayName, avatarUrl }: User): Profile {
+function profile({ id, displayName, avatarUrl }: Profile): Profile {
   return { id, displayName, avatarUrl };
 }
 function view(room: Room, user: User): Room {
   if (room.live || room.endedAt) return room;
-  return { ...room, players: room.players.map((p) => (p.id === user.id ? p : { ...p, points: null })) };
+  return {
+    ...room,
+    players: room.players.map((p) => (p.id === user.id ? p : { ...profile(p), ready: p.ready, points: null })),
+  };
 }
 
 const stale = { error: "卓が更新されました。内容を確認してもう一度操作してください" };
@@ -52,7 +57,7 @@ function toSummary(row: SummaryRow): Summary {
 scoreboard.get("/rooms", async (c) => {
   const { results } = await c.env.DB.prepare(
     `SELECT ${summary},version,json_extract(state,'$.gameId') AS gameId,
-      (SELECT json_group_array(json_remove(value,'$.points')) FROM json_each(state,'$.players')) AS players,
+      (SELECT json_group_array(json_remove(value,'$.points','$.breakdown')) FROM json_each(state,'$.players')) AS players,
       (SELECT json_group_array(json_object('matchId',id,'title',json_extract(state,'$.title'),
           'round',round,'gameRound',json_extract(state,'$.gameRound')))
        FROM (SELECT id,state,round FROM score_matches
@@ -107,14 +112,18 @@ function isObject(value: unknown): value is Record<string, unknown> {
 async function gameSettings(db: D1Database, body: Record<string, unknown>) {
   const { gameId = null, low = false, live = false } = body;
   if (typeof low !== "boolean" || typeof live !== "boolean") return { error: "勝利条件と公開方式を確認してください" };
+  const categories = body.categories === undefined ? undefined : parseCategories(body.categories);
+  if (categories === null || (live && categories)) {
+    return { error: "得点項目は「最後に公開」で、重複のない1〜24文字の名前を2〜8件指定してください" };
+  }
   if (gameId !== null) {
     const game = typeof gameId === "string" ? await getGameById(db, gameId) : null;
     if (game?.status !== "available") return { error: "ゲーム一覧に対象のゲームが見つかりません" };
-    return { title: game.title, gameId: game.id, low, live };
+    return { title: game.title, gameId: game.id, low, live, categories };
   }
   const title = typeof body.title === "string" ? body.title.trim() : "";
   if (!title || title.length > 100) return { error: "ゲーム名は1〜100文字で入力してください" };
-  return { title, gameId: null, low, live };
+  return { title, gameId: null, low, live, categories };
 }
 
 const invalidName = { error: "卓名は1〜100文字で入力してください" };
@@ -233,13 +242,24 @@ scoreboard.post("/rooms/:id", async (c) => {
         if (!player || match.live || !player.ready) return c.json(stale, 409);
         player.ready = false;
         player.points = null;
+        player.breakdown = undefined;
         break;
       case "score": {
         if (!player) return c.json({ error: "先に参加してください" }, 403);
         if (player.ready && !match.live) return c.json(stale, 409);
-        const points = parsePoints(body.value);
-        if (points === null) return c.json({ error: "整数12桁、小数2桁以内で入力してください" }, 400);
-        player.points = points;
+        if (match.categories) {
+          const score = parseBreakdown(body.breakdown, match.categories.length);
+          if (!score || body.value !== undefined) {
+            return c.json({ error: "各得点項目を入力し、合計も整数12桁、小数2桁以内に収めてください" }, 400);
+          }
+          player.points = score.points;
+          player.breakdown = score.breakdown;
+        } else {
+          if (body.breakdown !== undefined) return c.json({ error: "合計点だけを入力してください" }, 400);
+          const points = parsePoints(body.value);
+          if (points === null) return c.json({ error: "整数12桁、小数2桁以内で入力してください" }, 400);
+          player.points = points;
+        }
         player.ready = true;
         break;
       }
@@ -266,7 +286,7 @@ scoreboard.post("/rooms/:id", async (c) => {
         match.round++;
         match.matchId = crypto.randomUUID();
         match.endedAt = null;
-        match.players = match.players.map((p) => ({ ...p, points: null, ready: false }));
+        match.players = match.players.map((p) => ({ ...profile(p), points: null, ready: false }));
         break;
       case "delete":
         break;

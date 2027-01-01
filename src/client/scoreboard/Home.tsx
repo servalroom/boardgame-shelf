@@ -13,7 +13,9 @@ import { useAuth } from "../auth-context";
 import { Button } from "../components/dads/Button";
 import { Input } from "../components/dads/Input";
 import { Radio } from "../components/dads/Radio";
+import { Textarea } from "../components/dads/Textarea";
 import { playersLabel } from "../game-format";
+import { categoryLines } from "./score-calculator";
 export const api = "/api/score";
 export const card = "rounded-lg border border-line bg-white p-4 sm:p-6";
 
@@ -311,7 +313,17 @@ export function History() {
   );
 }
 
-function Choice({ label, name, choices }: { label: string; name: string; choices: string[] }) {
+function Choice({
+  label,
+  name,
+  choices,
+  onChoose,
+}: {
+  label: string;
+  name: string;
+  choices: string[];
+  onChoose?: (index: number) => void;
+}) {
   return (
     <fieldset>
       <legend className="mb-2 text-base font-bold">{label}</legend>
@@ -322,12 +334,52 @@ function Choice({ label, name, choices }: { label: string; name: string; choices
             htmlFor={`${name}-${i}`}
             className="flex cursor-pointer items-center justify-center gap-2 rounded border border-outline py-3 text-sm has-checked:border-action has-checked:bg-tint has-checked:font-bold has-checked:text-action"
           >
-            <Radio id={`${name}-${i}`} name={name} defaultChecked={!i} value={i} />
+            <Radio id={`${name}-${i}`} name={name} defaultChecked={!i} value={i} onChange={() => onChoose?.(i)} />
             {choice}
           </label>
         ))}
       </div>
     </fieldset>
+  );
+}
+
+function ScoringRules() {
+  const [live, setLive] = useState(false);
+  const [itemized, setItemized] = useState(false);
+  const [names, setNames] = useState("");
+  return (
+    <>
+      <Choice label="得点の公開" name="live" choices={["最後に公開", "常時公開"]} onChoose={(i) => setLive(i === 1)} />
+      {!live && (
+        <div>
+          <label className="flex items-center gap-2 font-bold cursor-pointer">
+            <input
+              type="checkbox"
+              className="size-5 accent-action"
+              checked={itemized}
+              onChange={(e) => setItemized(e.target.checked)}
+            />
+            得点を項目ごとに入力する
+          </label>
+          {itemized && (
+            <>
+              <p className="mt-2 text-sm text-muted" id="category-help">
+                1行に1項目、2〜8項目（各24文字以内）。会場では上から順に発表します。
+              </p>
+              <Textarea
+                rows={3}
+                name="categories"
+                required
+                aria-label="得点項目"
+                aria-describedby="category-help"
+                value={names}
+                onChange={(e) => setNames(e.target.value)}
+              />
+            </>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -448,10 +500,17 @@ export function GameForm({
   return (
     <form
       className={`${card} space-y-5`}
+      onChange={() => setError("")}
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy || (!manual && !selected)) return;
         const form = new FormData(e.currentTarget);
+        const live = form.get("live") === "1";
+        const categories = !live && form.has("categories") ? categoryLines(String(form.get("categories"))) : undefined;
+        if (categories === null) {
+          setError("得点項目は空行や重複を避け、各24文字以内で2〜8項目入力してください。");
+          return;
+        }
         setBusy(true);
         setError("");
         try {
@@ -459,7 +518,8 @@ export function GameForm({
             gameId: selected?.id ?? null,
             title: selected?.title ?? String(form.get("title")).trim(),
             low: form.get("low") === "1",
-            live: form.get("live") === "1",
+            live,
+            categories,
           });
         } catch (e) {
           setError(errorMessage(e, "開始できませんでした"));
@@ -538,7 +598,7 @@ export function GameForm({
       {(manual || selected) && (
         <>
           <Choice label="勝利条件" name="low" choices={["高い方が勝ち", "低い方が勝ち"]} />
-          <Choice label="得点の公開" name="live" choices={["最後に公開", "常時公開"]} />
+          <ScoringRules />
           <ul className="list-disc space-y-1 pl-5 text-sm leading-6 text-muted">
             <li>
               <b>最後に公開</b>では、発表まで自分の得点だけが見えます。

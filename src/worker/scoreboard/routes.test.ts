@@ -677,3 +677,108 @@ it("会場への配信直前に発表・再戦・期限切れ・削除を再確�
     socket.close();
   }
 });
+
+it("得点項目は最後に公開する対戦だけで、重複のない2〜8件を受け付ける", async () => {
+  for (const categories of [
+    null,
+    {},
+    [],
+    ["a"],
+    ["a", " a "],
+    ["a", " "],
+    ["a", 2],
+    ["a", "x".repeat(25)],
+    Array.from({ length: 9 }, (_, i) => String(i)),
+  ]) {
+    expect((await post(path, owner, { title: "対戦", categories })).status).toBe(400);
+  }
+  expect((await post(path, owner, { title: "対戦", live: true, categories: ["a", "b"] })).status).toBe(400);
+  const { act } = await setup();
+  await act(owner, { type: "join" });
+  await act(owner, { type: "score", breakdown: ["1", "2"] }, undefined, 400);
+  await act(owner, { type: "score", value: "3" });
+  await act(owner, { type: "publish" });
+  const categories = Array.from({ length: 8 }, (_, i) => String(i).repeat(24));
+  const next = await act(owner, {
+    type: "changeGame",
+    title: "対戦",
+    gameId: null,
+    low: false,
+    live: false,
+    categories,
+  });
+  expect(next.categories).toEqual(categories);
+});
+
+it("得点項目ごとの値から合計を求め、桁超過や合計との二重指定を拒否する", async () => {
+  const { act, url } = await setup({ categories: ["基本", "追加"] });
+  const { matchId } = await act(owner, { type: "join" });
+  await act(owner, { type: "score", value: "1" }, undefined, 400);
+  expect((await post(url, owner, { type: "score", matchId, value: "9", breakdown: ["1", "2"] })).status).toBe(400);
+  for (const breakdown of [
+    ["1"],
+    ["0", "1", "2"],
+    ["1", ""],
+    ["1", "2.345"],
+    ["999999999999.99", "0.01"],
+    ["-999999999999.99", "-0.01"],
+  ]) {
+    await act(owner, { type: "score", breakdown }, undefined, 400);
+  }
+  const max = await act(owner, { type: "score", breakdown: ["999999999999.98", "0.01"] });
+  expect(max.players[0].points).toBe(99_999_999_999_999);
+});
+
+it("発表までは本人の入力画面だけに内訳を返し、発表後に保存した順序で会場に渡す", async () => {
+  const { act, url, read } = await setup({ categories: [" 基本 ", "減点"], low: true });
+  const { roomId, matchId } = await act(owner, { type: "join" });
+  await act(member, { type: "join" });
+  await act(owner, { type: "score", breakdown: ["3", "0"] });
+  const own = await act(member, { type: "score", breakdown: ["2.01", "-2.02"] });
+  expect(own.players[0]).not.toHaveProperty("breakdown");
+  expect(own.players[1]).toMatchObject({ points: -1, breakdown: [201, -202] });
+  const edited = await act(member, { type: "edit" });
+  expect(edited.players[1]).not.toHaveProperty("breakdown");
+  expect(edited.players[1].points).toBeNull();
+  await act(member, { type: "score", breakdown: ["1.25", "-2.5"] });
+  expect((await read(member)).players[1].breakdown).toEqual([125, -250]);
+  const publicRoom = await read(admin);
+  expect(publicRoom.players.every((p) => p.points === null && !("breakdown" in p))).toBe(true);
+  const rooms = await (await authedFetch(path, admin)).json<RoomSummary[]>();
+  const summary = rooms.find((r) => r.roomId === roomId);
+  expect(summary?.myPoints).toBeNull();
+  expect(summary?.players.every((p) => !("breakdown" in p) && !("points" in p))).toBe(true);
+  const display = await (await authedFetch(`${url}/display`, owner)).json<Room>();
+  expect(display.players.every((p) => !("breakdown" in p) && p.points === null)).toBe(true);
+  const target = `/rooms/${roomId}/matches/${matchId}`;
+  for (const suffix of ["", "?follow=1"]) {
+    const before = await (await getLayout(target + suffix, member)).json<Room>();
+    expect(before).not.toHaveProperty("categories");
+    expect(before.players.map((p) => p.displayName)).toEqual(["owner", "member"]);
+    expect(before.players.every((p) => !("breakdown" in p) && !("points" in p))).toBe(true);
+  }
+  const done = await act(owner, { type: "publish" });
+  expect(winners(done).map((p) => p.id)).toEqual(["member"]);
+  const expected = {
+    categories: ["基本", "減点"],
+    players: [
+      { points: 300, breakdown: [300, 0] },
+      { points: -125, breakdown: [125, -250] },
+    ],
+  };
+  expect((await getLayout(target)).status).toBe(410);
+  const follow = `${target}?follow=1`;
+  expect(await (await getLayout(follow)).json()).toMatchObject(expected);
+  const next = await act(owner, { type: "rematch" });
+  expect(next.categories).toEqual(expected.categories);
+  expect(next.players.every((p) => !("breakdown" in p) && p.points === null && !p.ready)).toBe(true);
+  expect(await (await getLayout(follow)).json()).toMatchObject({ ...expected, nextMatchId: next.matchId });
+  await act(member, { type: "leave" });
+  await act(owner, { type: "score", breakdown: ["1", "2"] });
+  await act(owner, { type: "publish" });
+  const changed = await act(owner, { type: "changeGame", title: "別作品", gameId: null, live: true, low: false });
+  expect(changed).not.toHaveProperty("categories");
+  expect(changed.players[0]).not.toHaveProperty("breakdown");
+  await act(owner, { type: "score", value: "1" });
+  expect(await (await authedFetch(`${api}/results/${matchId}`, admin)).json()).toMatchObject(expected);
+});

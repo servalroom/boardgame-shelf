@@ -78,6 +78,7 @@ layouts.get(matchPath, async (c) => {
     if (previous) nextMatchId = room.matchId;
   }
   const { title, low, live, endedAt, gameId } = selected;
+  const categories = follow && !live && endedAt !== null ? selected.categories : undefined;
 
   return c.json({
     roomId,
@@ -89,11 +90,13 @@ layouts.get(matchPath, async (c) => {
     roomName: selected.roomName ?? "スコアボード",
     gameRound: selected.gameRound ?? selected.round,
     ...(follow ? { gameId, endedAt, nextMatchId } : {}),
-    players: selected.players.map(({ displayName, ready, points, avatarUrl }) => ({
+    ...(categories ? { categories } : {}),
+    players: selected.players.map(({ displayName, ready, points, avatarUrl, breakdown }) => ({
       displayName,
       ready,
       ...(follow ? { avatarUrl } : {}),
       ...(live || endedAt !== null ? { points } : {}),
+      ...(categories ? { breakdown } : {}),
     })),
   });
 });
