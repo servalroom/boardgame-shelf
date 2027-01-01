@@ -309,27 +309,17 @@ function BreakdownInput({ me, categories, busy, act }: PlayerControls & { catego
             </label>
             <Input
               id={`score-${i}`}
-              className="w-2/5 text-right tabular-nums"
-              aria-describedby="score-help"
+              className="w-1/2 text-right tabular-nums"
+              aria-describedby={invalid[i] || overflow ? "score-help" : undefined}
               isError={invalid[i]}
               required
-              inputMode="decimal"
+              type="text"
               autoComplete="off"
               placeholder="点数"
               disabled={busy}
               value={values[i]}
               onChange={(e) => update(i, e.target.value)}
             />
-            <Button
-              type="button"
-              variant="outline"
-              className="min-w-12 px-2"
-              aria-label={`${name}の符号を切り替える`}
-              disabled={busy}
-              onClick={() => update(i, breakdown[i].startsWith("-") ? breakdown[i].slice(1) : `-${breakdown[i]}`)}
-            >
-              ±
-            </Button>
           </div>
         ))}
       </div>
@@ -341,16 +331,11 @@ function BreakdownInput({ me, categories, busy, act }: PlayerControls & { catego
           確定
         </Button>
       </div>
-      <p
-        id="score-help"
-        className={`mt-2 text-sm leading-6 ${invalid.includes(true) || overflow ? "text-danger" : "text-muted"}`}
-      >
-        {invalid.includes(true)
-          ? "整数12桁、小数2桁以内で点数を入力してください。"
-          : overflow
-            ? "合計点が入力できる範囲を超えています。"
-            : "すべての項目に入力してください。±で符号を切り替えます。発表まで自分だけに見えます。"}
-      </p>
+      {(invalid.includes(true) || overflow) && (
+        <p id="score-help" role="alert" className="mt-2 text-sm leading-6 text-danger">
+          {overflow ? "合計点が入力できる範囲を超えています。" : "整数12桁、小数2桁以内で点数を入力してください。"}
+        </p>
+      )}
     </form>
   );
 }
