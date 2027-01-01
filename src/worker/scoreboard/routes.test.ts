@@ -610,3 +610,34 @@ it("会場の作品照合には登録した作品のIDを使い、同名の手�
   await act(owner, { type: "changeGame", title: room.title, gameId: null, low: false, live: false });
   expect((await getLayout(path)).status).toBe(410);
 });
+
+it("会場への送信は未発表の卓のオーナーだけに許可し、接続中の操作画面にIDだけを通知する", async () => {
+  const { url, read, act } = await setup();
+  const { roomId, matchId } = await read();
+  const target = `${url}/matches/${matchId}/venue`;
+  const send = (cookie: string) => post(target, cookie, {});
+  expect((await send(member)).status).toBe(403);
+  expect((await send(admin)).status).toBe(403);
+  expect((await SELF.fetch(ORIGIN + target, { method: "POST", headers: { Cookie: owner } })).status).toBe(403);
+  expect(await (await send(owner)).json()).toEqual({ sent: false });
+  const ws = (from: string) =>
+    authedFetch(`${layouts}/venue/events`, member, { headers: { Origin: from, Upgrade: "websocket" } });
+  expect((await ws(ORIGIN)).status).toBe(403);
+  const socket = (await ws(origin)).webSocket;
+  if (!socket) throw Error("No WebSocket");
+  socket.accept();
+  const message = new Promise((resolve) =>
+    socket.addEventListener("message", (e) => resolve(JSON.parse(String(e.data))), { once: true }),
+  );
+  await act(owner, { type: "join" });
+  await act(owner, { type: "score", value: "3" });
+  expect(await (await send(owner)).json()).toEqual({ sent: true });
+  expect(await message).toEqual({ roomId, matchId });
+  socket.close();
+  await act(owner, { type: "publish" });
+  expect((await send(owner)).status).toBe(409);
+  await act(owner, { type: "rematch" });
+  expect((await send(owner)).status).toBe(409);
+  await act(owner, { type: "delete" }, undefined, 204);
+  expect((await send(owner)).status).toBe(404);
+});

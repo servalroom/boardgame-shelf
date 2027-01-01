@@ -19,3 +19,8 @@ export async function currentMatch(db: D1Database, roomId: string, matchId: stri
   const room = await readRoom(db, roomId);
   return room?.matchId === matchId && room.endedAt === null ? room : null;
 }
+
+// 卓ごとの通知とは別に、会場の操作画面だけを束ねる。
+export function venueEvents(env: Bindings) {
+  return events(env, "venue-watch");
+}

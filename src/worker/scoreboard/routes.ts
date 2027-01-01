@@ -14,7 +14,7 @@ import { requireAuth, requireSameOrigin, type Variables } from "../auth/middlewa
 import { getGameById } from "../db";
 import type { Bindings } from "../env";
 
-import { events, readRoom } from "./room";
+import { events, readRoom, venueEvents } from "./room";
 import { insertTable } from "./table-names";
 
 export const scoreboard = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -179,6 +179,16 @@ scoreboard.get("/rooms/:id/events", async (c) => {
   const id = c.req.param("id");
   if (!(await readRoom(c.env.DB, id))) return c.json(gone, 404);
   return events(c.env, id).fetch("https://events/", { headers: c.req.raw.headers });
+});
+
+scoreboard.post("/rooms/:id/matches/:matchId/venue", async (c) => {
+  const { id, matchId } = c.req.param();
+  const room = await readRoom(c.env.DB, id);
+  if (!room) return c.json(gone, 404);
+  if (room.owner.id !== c.get("user").id) return c.json({ error: "卓のオーナーだけが会場に映せます" }, 403);
+  if (room.matchId !== matchId || room.endedAt !== null) return c.json({ error: "対戦が終了しました" }, 409);
+  const params = new URLSearchParams({ roomId: id, matchId });
+  return venueEvents(c.env).fetch(`https://events/venue?${params}`, { method: "POST" });
 });
 
 scoreboard.post("/rooms/:id", async (c) => {

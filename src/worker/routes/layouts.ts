@@ -3,7 +3,7 @@ import type { Match } from "../../shared/scoreboard";
 import { requireAuth, type Variables } from "../auth/middleware";
 import { listActiveGames } from "../db";
 import type { Bindings } from "../env";
-import { ended, events, readRoom } from "../scoreboard/room";
+import { ended, events, readRoom, venueEvents } from "../scoreboard/room";
 
 const origin = "https://cast.game.servalroom.com";
 export const layouts = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -36,6 +36,11 @@ layouts.get("/games", async (c) => {
       createdAt,
     })),
   );
+});
+
+layouts.get("/venue/events", (c) => {
+  if (c.req.header("Upgrade")?.toLowerCase() !== "websocket") return c.json({ error: "接続できません" }, 400);
+  return venueEvents(c.env).fetch("https://events/venue", { headers: c.req.raw.headers });
 });
 
 layouts.get("/rooms", async (c) => {

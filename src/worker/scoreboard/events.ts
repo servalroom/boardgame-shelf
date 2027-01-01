@@ -6,7 +6,23 @@ import { currentMatch, ended } from "./room";
 // 接続は読み取り専用。認証を経たAPIで再取得させ、個人別の得点は配信しない。
 export class ScoreEvents extends DurableObject<Bindings> {
   async fetch(request: Request) {
-    const params = new URL(request.url).searchParams;
+    const url = new URL(request.url);
+    const params = url.searchParams;
+    if (url.pathname === "/venue") {
+      if (request.method === "GET") return this.openSocket(["venue"]);
+      const message = JSON.stringify({ roomId: params.get("roomId"), matchId: params.get("matchId") });
+      let sent = false;
+      for (const socket of this.ctx.getWebSockets("venue")) {
+        if (socket.readyState !== WebSocket.OPEN) continue;
+        try {
+          socket.send(message);
+          sent = true;
+        } catch {
+          /* 切断中の画面は除く */
+        }
+      }
+      return Response.json({ sent });
+    }
     const matchId = params.get("matchId");
     if (request.method === "POST") {
       for (const socket of this.ctx.getWebSockets()) {

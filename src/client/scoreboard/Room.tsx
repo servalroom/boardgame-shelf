@@ -11,6 +11,7 @@ import {
   winners,
 } from "../../shared/scoreboard";
 import type { User } from "../../shared/types";
+import { ApiError, request } from "../api";
 import { useAuth } from "../auth-context";
 import { Avatar } from "../components/Avatar";
 import { Button } from "../components/dads/Button";
@@ -145,7 +146,43 @@ export function ResultPage() {
   );
 }
 
-function Invite() {
+function Cast({ room }: { room: Room }) {
+  const [sending, setSending] = useState(false);
+  const [notice, setNotice] = useState("");
+  async function send() {
+    setSending(true);
+    setNotice("");
+    try {
+      const { sent } = await request<{ sent: boolean }>(`${api}/rooms/${room.roomId}/matches/${room.matchId}/venue`, {
+        method: "POST",
+        signal: AbortSignal.timeout(10000),
+      });
+      setNotice(sent ? "会場の操作画面に送りました" : "会場の操作画面が接続されていません");
+    } catch (error) {
+      setNotice(
+        error instanceof ApiError && [403, 404, 409].includes(error.status)
+          ? error.message
+          : "送信できませんでした。もう一度お試しください",
+      );
+    } finally {
+      setSending(false);
+    }
+  }
+  return (
+    <>
+      <Button variant="solid-fill" type="button" disabled={sending} onClick={send}>
+        {sending ? "送信中…" : "会場に映す"}
+      </Button>
+      {notice && (
+        <p role="status" className="text-sm">
+          {notice}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Invite({ cast }: { cast?: Room }) {
   const [hint, setHint] = useState("");
   const url = location.origin + location.pathname.replace(/\/$/, "");
   const displayUrl = `${url}/display`;
@@ -187,6 +224,7 @@ function Invite() {
         </Button>
       </div>
       <div className="mt-5 flex flex-col items-center gap-3 border-t border-line pt-5">
+        {cast && <Cast key={cast.matchId} room={cast} />}
         <Button asChild variant="outline">
           <a href={displayUrl} target="_blank" rel="noopener noreferrer">
             <svg
@@ -571,7 +609,7 @@ function RoomView({ id }: { id: string }) {
       ) : (
         <InProgress key={room.matchId} room={room} user={user} act={act} busy={busy} />
       )}
-      <Invite />
+      <Invite cast={room.owner.id === user.id && room.endedAt === null ? room : undefined} />
       <Link
         state={{ from: "room" }}
         className="block text-link text-sm font-medium"
