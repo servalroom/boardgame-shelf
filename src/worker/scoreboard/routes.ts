@@ -14,7 +14,7 @@ import { requireAuth, requireSameOrigin, type Variables } from "../auth/middlewa
 import { getGameById } from "../db";
 import type { Bindings } from "../env";
 
-import { events, readRoom, venueEvents } from "./room";
+import { ended, events, gone, readRoom, venueEvents } from "./room";
 import { insertTable } from "./table-names";
 
 export const scoreboard = new Hono<{ Bindings: Bindings; Variables: Variables }>();
@@ -36,7 +36,6 @@ function view(room: Room, user: User): Room {
   return { ...room, players: room.players.map((p) => (p.id === user.id ? p : { ...p, points: null })) };
 }
 
-const gone = { error: "卓が削除されたか、有効期限が切れました" };
 const stale = { error: "卓が更新されました。内容を確認してもう一度操作してください" };
 const forbidden = { error: "オーナーまたは管理者のみ操作できます" };
 const summary = `json_extract(state,'$.roomId') AS roomId,json_extract(state,'$.matchId') AS matchId,
@@ -186,7 +185,7 @@ scoreboard.post("/rooms/:id/matches/:matchId/venue", async (c) => {
   const room = await readRoom(c.env.DB, id);
   if (!room) return c.json(gone, 404);
   if (room.owner.id !== c.get("user").id) return c.json({ error: "卓のオーナーだけが会場に映せます" }, 403);
-  if (room.matchId !== matchId || room.endedAt !== null) return c.json({ error: "対戦が終了しました" }, 409);
+  if (room.matchId !== matchId || room.endedAt !== null) return c.json(ended, 409);
   const params = new URLSearchParams({ roomId: id, matchId });
   return venueEvents(c.env).fetch(`https://events/venue?${params}`, { method: "POST" });
 });

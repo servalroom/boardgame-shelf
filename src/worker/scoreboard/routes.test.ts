@@ -4,7 +4,7 @@ import type { Action, Room, RoomSummary, Summary } from "../../shared/scoreboard
 import { otherScores, parsePoints, winners } from "../../shared/scoreboard";
 import type { Bindings } from "../env";
 import { authedFetch, createUser, ORIGIN } from "../test-helpers";
-import { events } from "./room";
+import { events, venueEvents } from "./room";
 import { friends } from "./table-names";
 
 const api = "/api/score";
@@ -640,4 +640,40 @@ it("会場への送信は未発表の卓のオーナーだけに許可し、接�
   expect((await send(owner)).status).toBe(409);
   await act(owner, { type: "delete" }, undefined, 204);
   expect((await send(owner)).status).toBe(404);
+});
+
+it("会場への配信直前に発表・再戦・期限切れ・削除を再確認し、古い通知を送らない", async () => {
+  const { read, act } = await setup();
+  const { roomId, matchId } = await read();
+  const venue = venueEvents(env as unknown as Bindings);
+  const deliver = (id: string, match: string) =>
+    venue.fetch(`https://events/venue?roomId=${id}&matchId=${match}`, { method: "POST" });
+  const socket = (
+    await authedFetch(`${layouts}/venue/events`, member, {
+      headers: { Origin: origin, Upgrade: "websocket" },
+    })
+  ).webSocket;
+  if (!socket) throw Error("No WebSocket");
+  socket.accept();
+  const first = new Promise((resolve) =>
+    socket.addEventListener("message", (e) => resolve(JSON.parse(String(e.data))), { once: true }),
+  );
+  try {
+    await act(owner, { type: "join" });
+    await act(owner, { type: "score", value: "3" });
+    await act(owner, { type: "publish" });
+    expect((await deliver(roomId, matchId)).status).toBe(409);
+    const next = await act(owner, { type: "rematch" });
+    expect((await deliver(roomId, matchId)).status).toBe(409);
+    await act(owner, { type: "delete" }, undefined, 204);
+    expect((await deliver(roomId, next.matchId)).status).toBe(404);
+    const expired = await (await setup()).read();
+    await db.prepare("UPDATE score_rooms SET expires_at=unixepoch() WHERE id=?").bind(expired.roomId).run();
+    expect((await deliver(expired.roomId, expired.matchId)).status).toBe(404);
+    const active = await (await setup()).read();
+    expect(await (await deliver(active.roomId, active.matchId)).json()).toEqual({ sent: true });
+    expect(await first).toEqual({ roomId: active.roomId, matchId: active.matchId });
+  } finally {
+    socket.close();
+  }
 });

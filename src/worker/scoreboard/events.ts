@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 
 import type { Bindings } from "../env";
-import { currentMatch, ended } from "./room";
+import { currentMatch, ended, gone, readRoom } from "./room";
 
 // 接続は読み取り専用。認証を経たAPIで再取得させ、個人別の得点は配信しない。
 export class ScoreEvents extends DurableObject<Bindings> {
@@ -10,7 +10,13 @@ export class ScoreEvents extends DurableObject<Bindings> {
     const params = url.searchParams;
     if (url.pathname === "/venue") {
       if (request.method === "GET") return this.openSocket(["venue"]);
-      const message = JSON.stringify({ roomId: params.get("roomId"), matchId: params.get("matchId") });
+      // 送信元での権限確認からここまでに、発表や再戦、卓の終了があり得る。
+      const roomId = params.get("roomId");
+      const matchId = params.get("matchId");
+      const room = roomId ? await readRoom(this.env.DB, roomId) : null;
+      if (!room) return Response.json(gone, { status: 404 });
+      if (room.matchId !== matchId || room.endedAt !== null) return Response.json(ended, { status: 409 });
+      const message = JSON.stringify({ roomId, matchId });
       let sent = false;
       for (const socket of this.ctx.getWebSockets("venue")) {
         if (socket.readyState !== WebSocket.OPEN) continue;
