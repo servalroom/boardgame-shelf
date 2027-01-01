@@ -55,11 +55,12 @@ layouts.get(matchPath, async (c) => {
   if (!room) return c.json(ended, 410);
   let selected: Match = room;
   let nextMatchId: string | null = null;
-  if (room.matchId !== matchId) {
+  const previous = room.matchId !== matchId;
+  if (previous || room.endedAt !== null) {
     // 発表直後に再戦が始まった場合も、同じ卓の直前の対戦だけを対象とする。
-    if (!follow || room.endedAt !== null) return c.json(ended, 410);
+    if (!follow || (previous && room.endedAt !== null)) return c.json(ended, 410);
     const state = await c.env.DB.prepare("SELECT state FROM score_matches WHERE id=? AND room_id=? AND round=?")
-      .bind(matchId, roomId, room.round - 1)
+      .bind(matchId, roomId, previous ? room.round - 1 : room.round)
       .first<string>("state");
     if (!state) return c.json(ended, 410);
     selected = JSON.parse(state) as Match;
@@ -68,10 +69,10 @@ layouts.get(matchPath, async (c) => {
         ? room.gameId === null && selected.title === room.title
         : selected.gameId === room.gameId;
     if (!sameGame || selected.endedAt === null) return c.json(ended, 410);
-    nextMatchId = room.matchId;
+    if (previous) nextMatchId = room.matchId;
   }
   const { title, low, live, endedAt, gameId } = selected;
-  if (!follow && endedAt !== null) return c.json(ended, 410);
+
   return c.json({
     roomId,
     matchId,

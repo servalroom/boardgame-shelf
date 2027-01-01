@@ -578,13 +578,16 @@ it("会場は発表後にだけ全得点を取得し、同じ作品の直後の�
   const before = await (await getLayout(path)).json<{ players: unknown[] }>();
   expect(before.players).toEqual([{ displayName: "owner", ready: true, avatarUrl: null }]);
   const published = await act(owner, { type: "publish" });
+  await act(owner, { type: "rename", roomName: "新しい卓名" });
   expect(await (await getLayout(path, member)).json()).toMatchObject({
+    roomName: room.roomName,
     endedAt: published.endedAt,
     players: [{ points: 0 }],
   });
   const next = await act(owner, { type: "rematch" });
   expect(await (await getLayout(path)).json()).toMatchObject({
     matchId: room.matchId,
+    roomName: room.roomName,
     nextMatchId: next.matchId,
     players: [{ points: 0 }],
   });
